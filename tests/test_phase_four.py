@@ -5,9 +5,12 @@ import sys
 import tempfile
 import unittest
 from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 
-from manimgpt.config import ManimGPTError, load_config
+from manimgpt.config import ManimGPTError, load_config, write_json
+from manimgpt.dataset.schema import load_corpus
+from manimgpt.dataset.split import audit_splits
 from manimgpt.hardware.monitor import MIB, MemoryPolicy
 from manimgpt.training.assets import safetensors_header, tensor_inventory
 from manimgpt.training.settings import TrainingSettings
@@ -28,6 +31,23 @@ def policy() -> MemoryPolicy:
 
 
 class FeasibilityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dataset_project = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        corpus = load_corpus()
+        dataset = cls.dataset_project / "datasets" / corpus.version
+        dataset.mkdir(parents=True)
+        files = {}
+        for split, examples in audit_splits(corpus.examples).items():
+            rows = [{"id": example.id, "construction": example.construction,
+                     "instruction": example.instruction, "source": example.source} for example in examples]
+            payload = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode("utf-8")
+            filename = f"{split}.jsonl"
+            (dataset / filename).write_bytes(payload)
+            files[split] = {"filename": filename, "sha256": sha256(payload).hexdigest(), "count": len(rows)}
+        cls.manifest = dataset / "manifest.json"
+        write_json(cls.manifest, {"dataset_version": corpus.version, "files": files})
+
     def write_header(self, folder, layout):
         path = Path(folder) / "inventory.safetensors"
         header = json.dumps(layout).encode("utf-8")
@@ -109,7 +129,7 @@ class FeasibilityTests(unittest.TestCase):
             streamed_budget(inventory, header, config, "float32", settings(target_layers=[0]), policy())
 
     def test_domain_rows_are_checksummed_construction_disjoint_and_expert_scoped(self):
-        rows, provenance = domain_rows(PROJECT, "calculus")
+        rows, provenance = domain_rows(self.dataset_project, "calculus")
         self.assertEqual({split: len(values) for split, values in rows.items()},
                          {"train": 8, "validation": 32, "test": 32})
         self.assertEqual({row["expert"] for row in rows["train"]}, {"calculus"})
@@ -117,7 +137,7 @@ class FeasibilityTests(unittest.TestCase):
         self.assertEqual(provenance["domain_test_constructions"], ["stationary-quartic"])
         seen = [{row["construction"] for row in values} for values in rows.values()]
         self.assertFalse(seen[0] & (seen[1] | seen[2]))
-        manifest = json.loads((PROJECT / "datasets/manim-v1/manifest.json").read_bytes())
+        manifest = json.loads(self.manifest.read_bytes())
         self.assertEqual(provenance["split_sha256"], {split: entry["sha256"]
                                                       for split, entry in manifest["files"].items()})
         with self.assertRaisesRegex(ManimGPTError, "domain_expert"):
@@ -127,9 +147,9 @@ class FeasibilityTests(unittest.TestCase):
         from manimgpt.experts.registry import EXPERTS
         from manimgpt.training.settings import CONTROL_EXPERT
 
-        rows, provenance = domain_rows(PROJECT, CONTROL_EXPERT, 42)
-        again, _ = domain_rows(PROJECT, CONTROL_EXPERT, 42)
-        other, _ = domain_rows(PROJECT, CONTROL_EXPERT, 7)
+        rows, provenance = domain_rows(self.dataset_project, CONTROL_EXPERT, 42)
+        again, _ = domain_rows(self.dataset_project, CONTROL_EXPERT, 42)
+        other, _ = domain_rows(self.dataset_project, CONTROL_EXPERT, 7)
         self.assertEqual(sorted(row["expert"] for row in rows["train"]), sorted(EXPERTS))
         self.assertEqual([row["id"] for row in rows["train"]], [row["id"] for row in again["train"]])
         self.assertNotEqual([row["id"] for row in rows["train"]], [row["id"] for row in other["train"]])
@@ -159,7 +179,7 @@ class FeasibilityTests(unittest.TestCase):
     def test_shared_rows_profile_and_epoch_selection_setting(self):
         from manimgpt.training.settings import SHARED_EXPERT, load_profile
 
-        rows, provenance = domain_rows(PROJECT, SHARED_EXPERT, 42)
+        rows, provenance = domain_rows(self.dataset_project, SHARED_EXPERT, 42)
         self.assertEqual(len(rows["train"]), 64)
         self.assertEqual(len(provenance["train_constructions"]), 16)
         shared = settings(**load_profile(PROJECT, "shared"))
@@ -171,7 +191,7 @@ class FeasibilityTests(unittest.TestCase):
     def test_contrast_pairs_runs_and_refuses_unpaired_backbones(self):
         from manimgpt.training.contrast import contrast
 
-        rows, data = domain_rows(PROJECT, "calculus", 42)
+        rows, data = domain_rows(self.dataset_project, "calculus", 42)
         held_out = rows["validation"] + rows["test"]
 
         def make_run(folder, name, expert, adapter_loss, backbone_shift=0.0):
@@ -194,13 +214,13 @@ class FeasibilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             first = make_run(folder, "a", "shared", 1.0)
             second = make_run(folder, "b", "mixed-control", 1.5)
-            result = contrast(PROJECT, first, second, "test", 42)
+            result = contrast(self.dataset_project, first, second, "test", 42)
             self.assertEqual((result["rows"], result["constructions"]), (32, 8))
             self.assertAlmostEqual(result["paired_bootstrap"]["shared - mixed-control"]["mean_difference"], -0.5)
             self.assertAlmostEqual(result["summary"]["shared"]["loss"], 1.0)
             shifted = make_run(folder, "c", "mixed-control", 1.5, backbone_shift=0.01)
             with self.assertRaisesRegex(ManimGPTError, "not paired"):
-                contrast(PROJECT, first, shifted, "test", 42)
+                contrast(self.dataset_project, first, shifted, "test", 42)
 
     def test_module_paths_cover_attention_and_mlp_and_refuse_others(self):
         from manimgpt.training.settings import local_module, module_path, target_paths
