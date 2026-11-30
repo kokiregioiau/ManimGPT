@@ -1,1 +1,5 @@
 * text=auto
+*.gguf filter=lfs diff=lfs merge=lfs -text
+*.safetensors filter=lfs diff=lfs merge=lfs -text
+*.part-* filter=lfs diff=lfs merge=lfs -text
+*.pdf binary

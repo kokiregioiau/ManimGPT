@@ -1,0 +1,35 @@
+{
+  "dataset_version": "manim-v1",
+  "manim_version": "0.21.0",
+  "recipe_sha256": "ccc3401a1404f506d5091cb6b96be1a23d83fd67e1949bf34586946510ed5f2c",
+  "renderer": "cairo",
+  "render_settings": {
+    "pixel_width": 426,
+    "pixel_height": 240,
+    "frame_rate": 12,
+    "wall_seconds_per_group": 90,
+    "cpu_seconds_per_group": 45,
+    "process_commit_limit_mib": 640,
+    "cpu_cores": 2
+  },
+  "files": {
+    "train": {
+      "filename": "train.jsonl",
+      "sha256": "8af1931977807595189a3751794ceafe16ea42855f3441d0f2a00943d579b317",
+      "count": 64,
+      "constructions": 16
+    },
+    "validation": {
+      "filename": "validation.jsonl",
+      "sha256": "2207e7f0a98a8b39209d4b119aeab6ff2c06d8bdab137b43f1e114ebc8a2fd32",
+      "count": 32,
+      "constructions": 8
+    },
+    "test": {
+      "filename": "test.jsonl",
+      "sha256": "755efc99f206efdf29536243b98c0f4ce3d760bea0c1643a9f5dedb8efaf297c",
+      "count": 32,
+      "constructions": 8
+    }
+  }
+}
