@@ -1,0 +1,99 @@
+{
+  "artifact": "adapter_model.safetensors",
+  "artifact_sha256": "de9451b5d2abc2f844965933d37494ca1fffb67dd3c166ff2c9bfaf576a936d3",
+  "artifact_size_bytes": 735008,
+  "adapter_config_sha256": "602d5e2d8ca264f1aa4ee7d429712715001b61ddf9b3967cb8cbc11d54660177",
+  "completed_source_run": "domain-vn926vty",
+  "source_report_sha256": "dc36cb9eb6ba2aaaeb87181858b8d1c03f57cb92d7aa72060823dae4bdd2e8f4",
+  "status": "passed",
+  "precision": "float32",
+  "base_model": {
+    "backbone": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+    "license": "Apache-2.0",
+    "snapshot_hashes": {
+      "LICENSE": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+      "config.json": "b1e58593cd31852f7da5c2fc31ddf6135b9c066c0fd9177a4bbe95717083adff",
+      "generation_config.json": "fdaccbcb02f3e1e7914ccb0f69ebe899071ffd27cf825166d823163e156870f2",
+      "merges.txt": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+      "model.safetensors": "f9523886352217ded3aeeef552b381af79d568c6d49a4b9e423288cea56b0a44",
+      "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+      "tokenizer_config.json": "959e7f1d9a1b7641a6d6ce05ca97b75c7894fcb66cbe5a040406458fb1128ee4",
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    }
+  },
+  "training_configuration": {
+    "backbone": "coder-0.5b-training",
+    "seed": 42,
+    "threads": 4,
+    "max_sequence_length": 128,
+    "rank": 8,
+    "alpha": 16,
+    "dropout": 0.05,
+    "target_layers": [
+      23
+    ],
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "learning_rate": 0.0001,
+    "weight_decay": 0.01,
+    "wall_seconds_per_worker": 600,
+    "runtime_headroom_mib": 512,
+    "process_commit_limit_mib": 4096,
+    "reference_width": 24,
+    "reference_pretrain_steps": 100,
+    "reference_expert_steps": 100,
+    "reference_router_steps": 100,
+    "reference_learning_rate": 0.01,
+    "reference_balance_weight": 0.1,
+    "domain_expert": "mixed-control",
+    "domain_max_sequence_length": 288,
+    "domain_epochs": 12,
+    "domain_learning_rate": 0.0005
+  },
+  "configuration_overrides": {
+    "rank": 8,
+    "alpha": 16,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "domain_epochs": 12,
+    "domain_expert": "mixed-control"
+  },
+  "training_data_provenance": {
+    "dataset": "manim-v1",
+    "dataset_manifest_sha256": "7efc3455907082c1d4f970267ab1d0a84c6c7687d4fb52b97c6045208810594b",
+    "split_sha256": {
+      "train": "8af1931977807595189a3751794ceafe16ea42855f3441d0f2a00943d579b317",
+      "validation": "2207e7f0a98a8b39209d4b119aeab6ff2c06d8bdab137b43f1e114ebc8a2fd32",
+      "test": "755efc99f206efdf29536243b98c0f4ce3d760bea0c1643a9f5dedb8efaf297c"
+    },
+    "expert": "mixed-control",
+    "train_rows": 8,
+    "train_constructions": [
+      "collision-free-caption",
+      "derivative-cubic",
+      "distributive-expression",
+      "number-line-opposites",
+      "odd-sum-staircase",
+      "perpendicular-bisector",
+      "plan-angle-sweep",
+      "repair-missing-color"
+    ],
+    "domain_validation_constructions": [],
+    "domain_test_constructions": []
+  }
+}

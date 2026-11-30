@@ -1,0 +1,2 @@
+Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) Alibaba Cloud. All Rights Reserved.
+The Qwen 3B weights in this directory are subject to the included Qwen Research License.

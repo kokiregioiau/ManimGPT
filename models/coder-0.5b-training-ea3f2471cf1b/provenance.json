@@ -1,0 +1,47 @@
+{
+  "repo": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+  "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+  "license": "Apache-2.0",
+  "files": {
+    "LICENSE": {
+      "size_bytes": 11343,
+      "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+      "upstream_digest": "6634c8cc3133b3848ec74b9f275acaaa1ea618ab"
+    },
+    "config.json": {
+      "size_bytes": 659,
+      "sha256": "b1e58593cd31852f7da5c2fc31ddf6135b9c066c0fd9177a4bbe95717083adff",
+      "upstream_digest": "e2aa18293b0dd66539341467fa454878a5adb2be"
+    },
+    "generation_config.json": {
+      "size_bytes": 243,
+      "sha256": "fdaccbcb02f3e1e7914ccb0f69ebe899071ffd27cf825166d823163e156870f2",
+      "upstream_digest": "c28f9c697cbc09f047434efec57556505af31111"
+    },
+    "merges.txt": {
+      "size_bytes": 1671839,
+      "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+      "upstream_digest": "20024bfe7c83998e9aeaf98a0cd6a2ce6306c2f0"
+    },
+    "model.safetensors": {
+      "size_bytes": 988097824,
+      "sha256": "f9523886352217ded3aeeef552b381af79d568c6d49a4b9e423288cea56b0a44",
+      "upstream_digest": "f9523886352217ded3aeeef552b381af79d568c6d49a4b9e423288cea56b0a44"
+    },
+    "tokenizer.json": {
+      "size_bytes": 7031645,
+      "sha256": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+      "upstream_digest": "443909a61d429dff23010e5bddd28ff530edda00"
+    },
+    "tokenizer_config.json": {
+      "size_bytes": 7305,
+      "sha256": "959e7f1d9a1b7641a6d6ce05ca97b75c7894fcb66cbe5a040406458fb1128ee4",
+      "upstream_digest": "acee076f49bf3c0298e15de0909d1da7b392f0c3"
+    },
+    "vocab.json": {
+      "size_bytes": 2776833,
+      "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "upstream_digest": "4783fe10ac3adce15ac8f358ef5462739852c569"
+    }
+  }
+}

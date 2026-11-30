@@ -1,0 +1,26 @@
+{
+  "experiment": "gguf-adapter-check",
+  "source_run": "gguf-oinwroyf",
+  "source_report_sha256": "7ff29879aa0a69752670bb919d0f3935a7e3ffb0fa3a11894631e65413fad678",
+  "status": "passed",
+  "scope": "llama.cpp b12436 conversion and per-request LoRA scaling compared with streamed FP32 PyTorch next-token log-probabilities; not a generation-quality measurement",
+  "base_model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+  "base_model_license": "Apache-2.0",
+  "base_snapshot_model_sha256": "f9523886352217ded3aeeef552b381af79d568c6d49a4b9e423288cea56b0a44",
+  "adapters": [
+    {
+      "file": "lora-calculus-f32.gguf",
+      "size_bytes": 734432,
+      "sha256": "62f35ed22d1114d91361cf914a2cb8d1fa46172f17c109ed1d6e9e5a31e21a0f",
+      "source_adapter_run": "domain-7rqfeol8",
+      "converter_report_sha256": "62f35ed22d1114d91361cf914a2cb8d1fa46172f17c109ed1d6e9e5a31e21a0f"
+    },
+    {
+      "file": "lora-geometry-f32.gguf",
+      "size_bytes": 734432,
+      "sha256": "47b3d5eee504a30bd0d6182b2c4d4c310c6a5c6fa0fd635323f0acb1e5b8bfef",
+      "source_adapter_run": "domain-873q5c8d",
+      "converter_report_sha256": "47b3d5eee504a30bd0d6182b2c4d4c310c6a5c6fa0fd635323f0acb1e5b8bfef"
+    }
+  ]
+}

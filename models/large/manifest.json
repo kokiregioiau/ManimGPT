@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "target": "../qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "parts": [
+        "qwen2.5-coder-3b-instruct-q4_k_m.gguf.part-001",
+        "qwen2.5-coder-3b-instruct-q4_k_m.gguf.part-002",
+        "qwen2.5-coder-3b-instruct-q4_k_m.gguf.part-003"
+      ],
+      "size_bytes": 2104932800,
+      "sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7"
+    }
+  ]
+}

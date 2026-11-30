@@ -13,7 +13,7 @@ uv run --no-sync manimgpt doctor
 uv run --no-sync manimgpt ui
 ```
 
-The fetch script downloads a pinned Windows CPU build of llama.cpp and the default GGUF weights, checking both against SHA-256. Studio opens in your browser on `127.0.0.1`. Use **Generate** for free-form code, **Verified** for supported math operations with checked operands, or **Recode** to repair an existing scene. Review the Python before approving the render. Studio uses a Windows Job Object to cap runtime and resources, so approved Python still runs with your account's filesystem and network permissions.
+The repository includes the pinned inference models, the pretrained training checkpoint, and the project's trained adapter weights. Large files use Git LFS. A complete LFS checkout downloads about 8.6 GiB and uses most of the GitHub Free plan's included monthly LFS bandwidth. For a code-only checkout, install Git LFS with `git lfs install --skip-smudge`, clone, then pull only the model you need with `git lfs pull --include="models/qwen2.5-coder-3b-instruct-q2_k.gguf"`. The fetch script downloads a pinned Windows CPU build of llama.cpp and verifies SHA-256 checksums. Studio opens in your browser on `127.0.0.1`. Use **Generate** for free-form code, **Verified** for supported math operations with checked operands, or **Recode** to repair an existing scene. Review the Python before approving the render. Studio uses a Windows Job Object to cap runtime and resources, so approved Python still runs with your account's filesystem and network permissions. See [GitHub LFS bandwidth and storage limits](https://docs.github.com/en/billing/concepts/product-billing/git-lfs).
 
 ## Scene generation and rendering
 
@@ -35,6 +35,8 @@ uv run --no-sync manimgpt dataset validate
 
 See the [Verified catalog](docs/verified-scenes.md), [Recode guide](docs/recode.md), and [Manim technique references](docs/manim-knowledge.md) for more examples. To enable cloud review, set `MINIMAX_API_KEY` in your local `.env` or point `key_file` in `configs/vision-critic.local.yaml` to your existing credentials file. The default sampling and service settings are in [vision-critic.yaml](configs/vision-critic.yaml).
 
+The portable [ManimGPT readiness study](docs/manimgpt-readiness-study.pdf) summarizes the research evidence and model limits.
+
 ## Local models
 
 | Model selector | Weights | Disk size | Use |
@@ -45,7 +47,7 @@ See the [Verified catalog](docs/verified-scenes.md), [Recode guide](docs/recode.
 | `coder-1.5b` | Qwen2.5-Coder 1.5B Q4_K_M | 1.12 GB | Smaller alternative when memory is tight |
 | `coder-0.5b` | Qwen2.5-Coder 0.5B Q4_K_M | 0.49 GB | Smallest inference baseline |
 
-Install another model with `uv run --no-sync python scripts/fetch.py coder-3b-q3`, then select it in Studio. The 3B profiles use an 8-bit KV cache. Available RAM varies with the desktop workload. ManimGPT preserves a memory reserve and stops a run if the machine reaches its emergency floor. In a local smoke test, Q3 generated a LaTeX rotation-matrix scene that rendered at 720p without source edits. A separate Q2 Long test produced invalid Python, so check and render each generated scene before using it.
+All listed inference weights are included in `models/`. After cloning with Git LFS, recreate the 3B Q4 file from its three LFS parts with `uv run --no-sync python scripts/restore_large_models.py`. The 3B profiles use an 8-bit KV cache. Available RAM varies with the desktop workload. ManimGPT preserves a memory reserve and stops a run if the machine reaches its emergency floor. In a local smoke test, Q3 generated a LaTeX rotation-matrix scene that rendered at 720p without source edits. A separate Q2 Long test produced invalid Python, so check and render each generated scene before using it.
 
 ## GitHub Actions
 
@@ -71,4 +73,4 @@ GitHub provides standard hosted runners for public repositories. The OpenAI API 
 | [`tests`](tests) | CLI, Studio, source, math, render, and training checks |
 | [`docs`](docs) | Architecture, benchmarks, and research in the [operations and research guide](docs/research-and-operations.md) |
 
-Generated model weights, run artifacts, and credentials are stored locally. The checked-in benchmark prompts, original corpus recipes, and documented commands support reproducing the experiments. The application is [MIT licensed](LICENSE). The 3B weights are provided separately under the [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/blob/f74adce6aa16316c625447af059dbebe4983757c/LICENSE).
+The application and original code are [MIT licensed](LICENSE). The Qwen 3B weights carry non-commercial research terms. Qwen model weights retain their respective upstream terms. Distribution conditions and copies of the Qwen Research and Apache 2.0 licenses are included in `models/licenses/`. **Built with Qwen.** See [all model files and training provenance](models/README.md).

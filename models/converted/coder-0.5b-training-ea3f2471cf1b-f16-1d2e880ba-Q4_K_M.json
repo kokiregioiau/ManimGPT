@@ -1,0 +1,9 @@
+{
+  "sha256": "3a57848f7291ebd40aec7c8c82c74e3ce964c50449e2be9e5c7d7c1227c6131e",
+  "bytes": 397807712,
+  "source": {
+    "source_sha256": "c03ece7337377af7d1240080b2893e31bed58e9b2560c69ce64bf029aa58f662",
+    "type": "Q4_K_M",
+    "llama_build": "b12436"
+  }
+}

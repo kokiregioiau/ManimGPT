@@ -1,0 +1,92 @@
+{
+  "experiment": "synthetic sparse-routing reference",
+  "source_run": "reference-jfuw06oa",
+  "source_report_sha256": "b055a8c2c6ef137f510510c07f550c06f399cc8d745fd401d32713606a097606",
+  "status": "passed",
+  "scope": "synthetic PyTorch reference",
+  "configuration": {
+    "backbone": "coder-0.5b-training",
+    "seed": 42,
+    "threads": 4,
+    "max_sequence_length": 128,
+    "rank": 4,
+    "alpha": 8,
+    "dropout": 0.05,
+    "target_layers": [
+      23
+    ],
+    "target_modules": [
+      "q_proj",
+      "v_proj"
+    ],
+    "learning_rate": 0.0001,
+    "weight_decay": 0.01,
+    "wall_seconds_per_worker": 600,
+    "runtime_headroom_mib": 512,
+    "process_commit_limit_mib": 4096,
+    "reference_width": 24,
+    "reference_pretrain_steps": 100,
+    "reference_expert_steps": 100,
+    "reference_router_steps": 100,
+    "reference_learning_rate": 0.01,
+    "reference_balance_weight": 0.1
+  },
+  "configuration_overrides": {},
+  "artifacts": [
+    {
+      "file": "backbone.safetensors",
+      "size_bytes": 25008,
+      "sha256": "4cea12de82740280f6c5e207bfcbf2ab4433ea274d0523db22e4a2f7c20a0f12"
+    },
+    {
+      "file": "expert-double-plus-one-mod-8.safetensors",
+      "size_bytes": 912,
+      "sha256": "70aa47f190135ee4bec64668da10b5957492da97f157ca11df2ab7458bddd6b2"
+    },
+    {
+      "file": "expert-increment-mod-8.safetensors",
+      "size_bytes": 912,
+      "sha256": "be63962cc23c38efcc139a3c208ae46b5aa448ef5d53176bf0e5f0dfd53e0fc1"
+    },
+    {
+      "file": "expert-reflect-around-7.safetensors",
+      "size_bytes": 912,
+      "sha256": "ac00009fb120f45e1fdb2aa564ffa1769e2f6d337ffeb598468565974d604a46"
+    },
+    {
+      "file": "held-out-outputs.safetensors",
+      "size_bytes": 523528,
+      "sha256": "1d399dbe0c5c96d172e01db838c013c4c05a5dbaf7574743fa5deb10b20cc00e"
+    },
+    {
+      "file": "router-prompt.safetensors",
+      "size_bytes": 360,
+      "sha256": "c75965341f500a3b07415778f23ef963e5d198b8b9b0a19c6c157a1d0af33050"
+    },
+    {
+      "file": "router-token-k1-balanced.safetensors",
+      "size_bytes": 360,
+      "sha256": "b30d12bf7940cf3c9f5ad35e603d78a8d4e6f620f550998b0aac68f220191ff4"
+    },
+    {
+      "file": "router-token-k1.safetensors",
+      "size_bytes": 360,
+      "sha256": "24b24e8552e92b313e1ab30f45f2ac4220fa671eb530276eb310174bbff913a2"
+    },
+    {
+      "file": "router-token-k2-balanced.safetensors",
+      "size_bytes": 360,
+      "sha256": "c1d50474a37a785bd8d65c8b48f21a853262028033382540d1772c58ccb969c4"
+    },
+    {
+      "file": "router-token-k2.safetensors",
+      "size_bytes": 360,
+      "sha256": "37f8c60b20818f7198787253b3fb7a3b922b5be2804bf0c981605fc31b56ace2"
+    },
+    {
+      "file": "shared-adapter.safetensors",
+      "size_bytes": 912,
+      "sha256": "dc1d5e2c8a17464956860ba0c34deb36e2c5b7e7ef8b80caf7b4c94042257f17"
+    }
+  ]
+}
