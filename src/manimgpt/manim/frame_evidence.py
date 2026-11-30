@@ -1,0 +1,84 @@
+"""Measure time from actual frames rather than from isolated screenshots."""
+
+from pathlib import Path
+
+MIN_DARK_SECONDS = 1.0
+
+
+class DarkTimeline:
+    def __init__(self):
+        self.spans = []
+        self.start = None
+        self.end = 0.0
+        self.truncated = False
+
+    def observe(self, pixels, start, end, *, visible_label=False):
+        import numpy as np
+
+        dy, dx = max(1, pixels.shape[0] // 90), max(1, pixels.shape[1] // 160)
+        sample = pixels[::dy, ::dx]
+        if sample.ndim == 3:
+            r, g, b = (sample[..., index].astype("uint16") for index in range(3))
+            dark = 54 * r + 183 * g + 19 * b <= 26 * 256
+        else:
+            dark = sample <= 26
+        near_black = np.count_nonzero(dark) >= 0.995 * dark.size
+        if visible_label and np.any(~dark):
+            near_black = False
+        if near_black:
+            if self.start is None:
+                self.start = start
+        elif self.start is not None:
+            self._close(start)
+        self.end = end
+        return self.start is not None and end - self.start >= MIN_DARK_SECONDS - 1e-7
+
+    def _close(self, end):
+        if end - self.start >= 0.1 - 1e-7 or self.start == 0:
+            if len(self.spans) < 100:
+                self.spans.append((self.start, end))
+            else:
+                self.truncated = True
+        self.start = None
+
+    def result(self):
+        spans = self.spans + ([(self.start, self.end)] if self.start is not None else [])
+        return {
+            "duration_s": round(self.end, 4),
+            "opening_dark_s": round(spans[0][1], 4) if spans and spans[0][0] == 0 else 0.0,
+            "near_black_truncated": self.truncated,
+            "near_black": [{"start_s": round(start, 4), "end_s": round(end, 4),
+                            "duration_s": round(end - start, 4)}
+                           for start, end in spans if end - start >= 0.1 - 1e-7],
+        }
+
+
+def audit_video(path: Path) -> dict:
+    """Audit a saved video locally, using decoded presentation timestamps."""
+    import av
+
+    timeline = DarkTimeline()
+    with av.open(str(path)) as container:
+        if not container.streams.video:
+            raise ValueError("The file has no video stream.")
+        stream = container.streams.video[0]
+        period = 1.0 / float(stream.average_rate or 30)
+        previous = origin = None
+        frames = 0
+        for frame in container.decode(stream):
+            fallback = previous[1] + period if previous else 0.0
+            if frame.time is None:
+                time = fallback
+            else:
+                origin = frame.time - fallback if origin is None else origin
+                time = max(previous[1] if previous else 0.0, frame.time - origin)
+            if previous:
+                pixels, start = previous
+                timeline.observe(pixels, start, max(start, time))
+            previous = (frame.reformat(width=160, height=90, format="gray").to_ndarray(), time)
+            frames += 1
+        if not previous:
+            raise ValueError("The video has no decoded frames.")
+        end = float(stream.duration * stream.time_base) if stream.duration is not None else previous[1] + period
+        timeline.observe(previous[0], previous[1], max(previous[1], end))
+    return timeline.result() | {"checked_frames": frames, "source": "decoded_video", "complete": True}

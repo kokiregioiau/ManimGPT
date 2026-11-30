@@ -1,0 +1,20 @@
+version: lora-feasibility-v1
+license: MIT
+train:
+  id: gate-red-dot
+  prompt: Draw one red dot in a short Manim scene.
+  source: |
+    from manim import *
+
+    class RedDot(Scene):
+        def construct(self):
+            self.play(FadeIn(Dot(color=RED)))
+validation:
+  id: gate-gold-line
+  prompt: Animate drawing a horizontal gold line in Manim.
+  source: |
+    from manim import *
+
+    class GoldLine(Scene):
+        def construct(self):
+            self.play(Create(Line(LEFT, RIGHT, color=GOLD)))

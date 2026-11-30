@@ -1,0 +1,38 @@
+# llama.cpp converter source for the installed b12436 Windows build. The archive's zip comment records the commit,
+# which must match the commit that llama-server --version reports.
+converter_archive: .runtime/llama-source-b12436.zip
+converter_archive_sha256: 171e3bdc0c71220e65ba61aba6c52b2b3b49c696cb217a219c18762acda3ac6d
+converter_commit: 1d2e880bad3f4f2adced6c9f5a3ecf035f7f0f61
+converter_root: .runtime/llama-source-b12436/llama.cpp-b12436
+# Server base: "registry" serves the pinned deployment GGUF (coder-0.5b Q4_K_M, SHA-256 verified on load).
+# "converted" converts the training snapshot with convert_hf_to_gguf.py. In gguf-py 1d2e880ba a BF16 conversion upcasts
+# each tensor to FP32 and builds whole-tensor uint32 and uint64 temporaries (about 24 bytes per parameter for the
+# largest tensor, ~3 GiB for the 136M-parameter embedding); F16 needs about 8 bytes per parameter.
+# "quantized" converts as above, then runs the installed llama-quantize with quantize_type.
+server_base: registry
+server_base_model: coder-0.5b
+base_outtype: bf16
+quantize_type: Q4_K_M
+conversion_bytes_per_parameter: {bf16: 24, f16: 8, f32: 8}
+# LoRA tensors stay F32 like the PEFT checkpoint.
+lora_outtype: f32
+# Held-out rows: the first rows (by ID) of each listed construction, sampled at evenly spaced assistant positions.
+rows_per_construction: 2
+positions_per_row: 4
+server_top_logprobs: 20
+reference_top_logprobs: 64
+# Per-adapter scale vectors, in the order the adapters are passed on the command line.
+conditions:
+  - [0.0, 0.0]
+  - [0.5, 0.0]
+  - [1.0, 0.0]
+  - [2.0, 0.0]
+  - [0.0, 1.0]
+  - [0.5, 0.5]
+# Diagnostic added after the first run: repeat the PyTorch reference on the dequantized deployment GGUF weights to
+# separate base quantization from llama.cpp's LoRA application. It never changes the declared verdict.
+diagnostic_dequantized_reference: true
+# Pass criteria, declared before measurement.
+min_base_top1_agreement: 0.9
+min_delta_correlation: 0.9
+delta_slope_range: [0.8, 1.25]

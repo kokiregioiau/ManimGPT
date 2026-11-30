@@ -1,0 +1,412 @@
+version: manim-v1
+manim_version: 0.21.0
+groups:
+  - id: number-line-opposites
+    family: prompt-to-scene
+    split: train
+    topic: additive inverses
+    difficulty: easy
+    instruction: Mark $n and -$n on a number line with two separately animated dots.
+    math: [identity, '$n + (-$n)', '0']
+    body: |
+      axis = NumberLine(x_range=[-6, 6, 1], length=9)
+      left = Dot(axis.n2p(-$n), color=BLUE)
+      right = Dot(axis.n2p($n), color=YELLOW)
+      self.add(axis)
+      self.play(FadeIn(left), run_time=0.25)
+      self.play(FadeIn(right), run_time=0.25)
+  - id: ratio-strips
+    family: prompt-to-scene
+    split: train
+    topic: ratios
+    difficulty: easy
+    instruction: Compare a strip of width $n with one twice as wide and label the ratio 1 to 2.
+    math: [identity, '(2*$n)/$n', '2']
+    body: |
+      top = Rectangle(width=$n, height=0.45, color=TEAL).shift(UP)
+      bottom = Rectangle(width=2*$n, height=0.45, color=GOLD)
+      label = Text("1 to 2", font_size=35).next_to(bottom, DOWN)
+      self.play(Create(top), Create(bottom), run_time=0.4)
+      self.play(Write(label), run_time=0.25)
+  - id: linear-equation-reveal
+    family: prompt-to-scene
+    split: validation
+    topic: solving a linear equation
+    difficulty: medium
+    instruction: Show the equation 3x = 3 times $n, divide by 3, and display the value of x.
+    math: [equation, '3*x', '3*$n', '$n']
+    body: |
+      equation = Text(f"3x = {3*$n}", font_size=44).shift(UP)
+      result = Text(f"Divide by 3: x = {$n}", font_size=34).shift(DOWN)
+      self.play(Write(equation), run_time=0.4)
+      self.play(FadeIn(result), run_time=0.3)
+  - id: place-value
+    family: prompt-to-scene
+    split: test
+    topic: decimal place value
+    difficulty: easy
+    instruction: Animate the decomposition of $n tens and 3 units using a digit label and two cards.
+    math: [identity, '$n*10+3', '${n}3']
+    body: |
+      digits = Text(str(10*$n + 3), font_size=60).to_edge(UP)
+      cards = VGroup(Text(f"{$n} tens"), Text("3 units")).arrange(RIGHT, buff=1.4)
+      self.add(digits)
+      self.play(LaggedStart(*(FadeIn(card, shift=UP) for card in cards), lag_ratio=0.4), run_time=0.6)
+  - id: distributive-expression
+    family: latex-to-scene
+    split: train
+    topic: distributive law
+    difficulty: easy
+    instruction: 'Animate the LaTeX expression $n(x+2) as it expands. Use plain text for labels.'
+    math: [identity, '$n*(x+2)', '$n*x+2*$n']
+    body: |
+      formula = Text(f"{$n}(x + 2)", font_size=45)
+      result = Text(f"{$n}x + {2*$n}", font_size=45, color=TEAL)
+      self.add(formula)
+      self.play(ReplacementTransform(formula, result), run_time=0.55)
+  - id: power-product
+    family: latex-to-scene
+    split: train
+    topic: product rule for exponents
+    difficulty: easy
+    instruction: 'Visualize the LaTeX expression x^{$n}\cdot x^2 by joining factor dots into one group.'
+    math: [identity, 'x**$n*x**2', 'x**($n+2)']
+    body: |
+      first = VGroup(*(Dot(color=BLUE) for _ in range($n))).arrange(RIGHT).shift(LEFT*2)
+      second = VGroup(Dot(color=YELLOW), Dot(color=YELLOW)).arrange(RIGHT).shift(RIGHT*2)
+      group = VGroup(first, second)
+      self.add(group)
+      self.play(group.animate.arrange(RIGHT, buff=0.25), run_time=0.45)
+      self.play(FadeIn(Text(f"x^{ $n + 2 }", font_size=36).shift(DOWN)), run_time=0.3)
+  - id: reciprocal-fraction
+    family: latex-to-scene
+    split: validation
+    topic: reciprocal fractions
+    difficulty: easy
+    instruction: 'Show one highlighted part of a bar divided into $n equal sections for \frac{1}{$n}.'
+    math: [identity, '$n*(1/$n)', '1']
+    body: |
+      sections = VGroup(*(Square(side_length=0.65) for _ in range($n))).arrange(RIGHT, buff=0)
+      label = Text(f"1/{$n}", font_size=40).next_to(sections, UP)
+      self.add(sections, label)
+      self.play(sections[0].animate.set_fill(BLUE, opacity=0.8), run_time=0.5)
+  - id: binomial-difference
+    family: latex-to-scene
+    split: test
+    topic: difference of squares
+    difficulty: medium
+    instruction: 'Show x^2-$n^2 changing into the matching factorization, with one factor on either side.'
+    math: [identity, 'x**2-$n**2', '(x-$n)*(x+$n)']
+    body: |
+      expr = Text(f"x^2 - {$n}^2", font_size=44).to_edge(UP)
+      factors = VGroup(Text(f"(x - {$n})"), Text(f"(x + {$n})")).arrange(RIGHT)
+      self.add(expr)
+      self.play(TransformFromCopy(expr, factors), run_time=0.5)
+  - id: odd-sum-staircase
+    family: proof-to-storyboard
+    split: train
+    topic: sum of odd numbers
+    difficulty: medium
+    instruction: Build a storyboard scene showing $n successive odd-length L-shaped borders forming a square.
+    format: python-scene-with-storyboard
+    math: [identity, '$n**2-($n-1)**2', '2*$n-1']
+    body: |
+      # Step 1: start with one square. Step 2: add an odd-sized border each time.
+      size = 0.45
+      for k in range($n):
+          cells = [(k, j) for j in range(k + 1)] + [(i, k) for i in range(k)]
+          border = VGroup(*(Square(size, fill_color=TEAL if k % 2 else BLUE, fill_opacity=0.5)
+                            .move_to([size*(i-$n/2), size*(j-$n/2), 0]) for i, j in cells))
+          self.play(FadeIn(border), run_time=0.25)
+      # Step 3: read the total as the area of the completed square.
+      self.play(Write(Text(f"Total = {$n**2}", font_size=32).to_edge(UP)), run_time=0.3)
+  - id: parity-pairs
+    family: proof-to-storyboard
+    split: train
+    topic: parity by pairing
+    difficulty: easy
+    instruction: Make a storyboard scene pairing 2 times $n dots to demonstrate that their count is even.
+    format: python-scene-with-storyboard
+    math: [identity, '2*$n/2', '$n']
+    body: |
+      # Step 1: show two rows. Step 2: group each column as a pair.
+      dots = VGroup(*(Dot() for _ in range(2*$n))).arrange_in_grid(rows=2, buff=0.5)
+      self.add(dots)
+      boxes = VGroup(*(SurroundingRectangle(VGroup(dots[k], dots[k+$n]), buff=0.12)
+                       for k in range($n)))
+      self.play(LaggedStart(*(Create(box) for box in boxes), lag_ratio=0.2), run_time=0.6)
+      # Step 3: every dot is matched.
+      self.play(FadeIn(Text("No dot is left over").to_edge(UP)), run_time=0.25)
+  - id: arithmetic-reversal
+    family: proof-to-storyboard
+    split: validation
+    topic: arithmetic series pairing
+    difficulty: medium
+    instruction: Storyboard the numbers 1 through $n above their reverse, then show the common column total.
+    format: python-scene-with-storyboard
+    math: [identity, 'x+($n+1-x)', '$n+1']
+    body: |
+      # Step 1: place a sequence above its reverse.
+      forward = VGroup(*(Text(str(k)) for k in range(1, $n+1))).arrange(RIGHT, buff=0.6)
+      reverse = VGroup(*(Text(str(k)) for k in range($n, 0, -1))).arrange(RIGHT, buff=0.6)
+      forward.shift(UP)
+      self.add(forward)
+      self.play(FadeIn(reverse), run_time=0.4)
+      # Step 2: each column sums to the same value.
+      self.play(Write(Text(f"Each column totals {$n+1}").shift(DOWN)), run_time=0.4)
+  - id: contradiction-capacity
+    family: proof-to-storyboard
+    split: test
+    topic: pigeonhole principle
+    difficulty: medium
+    instruction: Storyboard $n boxes each holding one counter and reveal an extra counter to show a capacity contradiction.
+    format: python-scene-with-storyboard
+    math: [identity, '($n+1)-$n', '1']
+    body: |
+      # Step 1: assume at most one counter per box. Step 2: fill the available boxes.
+      boxes = VGroup(*(Square(0.7) for _ in range($n))).arrange(RIGHT)
+      counters = VGroup(*(Dot(square.get_center(), color=TEAL) for square in boxes))
+      self.add(boxes)
+      self.play(FadeIn(counters), run_time=0.45)
+      # Step 3: reveal a counter with no unused box left.
+      self.play(GrowFromCenter(Dot(UP, color=RED)), run_time=0.35)
+  - id: perpendicular-bisector
+    family: geometry-to-scene
+    split: train
+    topic: perpendicular bisector
+    difficulty: medium
+    instruction: Draw a segment of length $n and its perpendicular bisector with the midpoint marked.
+    math: [identity, '$n/2-(-$n/2)', '$n']
+    body: |
+      segment = Line(LEFT*$n/2, RIGHT*$n/2)
+      bisector = DashedLine(UP*1.8, DOWN*1.8, color=TEAL)
+      self.play(Create(segment), run_time=0.35)
+      self.play(Create(bisector), FadeIn(Dot(ORIGIN)), run_time=0.4)
+  - id: central-angle-polygon
+    family: geometry-to-scene
+    split: train
+    topic: regular polygon central angle
+    difficulty: medium
+    values: [3, 4, 5, 6]
+    instruction: Draw a regular $n-gon with two center-to-vertex segments and label the central angle.
+    math: [identity, '$n*(360/$n)', '360']
+    body: |
+      polygon = RegularPolygon(n=$n, radius=1.8)
+      a, b = polygon.get_vertices()[:2]
+      spokes = VGroup(Line(ORIGIN, a, color=TEAL), Line(ORIGIN, b, color=TEAL))
+      label = Text(f"Central angle: {360/$n:g} degrees", font_size=32).to_edge(UP)
+      self.add(polygon)
+      self.play(Create(spokes), FadeIn(label), run_time=0.45)
+  - id: trapezoid-area
+    family: geometry-to-scene
+    split: validation
+    topic: trapezoid area
+    difficulty: medium
+    instruction: Draw a height-2 trapezoid with bases $n and $n plus 2 and display its area.
+    math: [identity, '($n+($n+2))*2/2', '2*$n+2']
+    body: |
+      a = $n/2
+      shape = Polygon([-a-1,-1,0], [a+1,-1,0], [a,1,0], [-a,1,0])
+      height = DashedLine(DOWN, UP, color=YELLOW)
+      label = Text(f"Area = {2*$n+2}", font_size=34).to_edge(UP)
+      self.play(Create(shape), Create(height), run_time=0.4)
+      self.play(FadeIn(label), run_time=0.3)
+  - id: reflected-point
+    family: geometry-to-scene
+    split: test
+    topic: reflection in a horizontal axis
+    difficulty: easy
+    instruction: Plot a point at height $n on axes and animate its reflection across the horizontal axis.
+    math: [identity, '($n+(-$n))/2', '0']
+    body: |
+      axes = Axes(x_range=[-3,3,1], y_range=[-6,6,2], x_length=6, y_length=5)
+      point = Dot(axes.c2p(1,$n), color=YELLOW)
+      self.add(axes, point)
+      self.play(point.animate.move_to(axes.c2p(1,-$n)), run_time=0.6)
+  - id: derivative-cubic
+    family: calculus-visualization
+    split: train
+    topic: cubic derivative
+    difficulty: medium
+    instruction: Draw y = $n times x cubed and reveal its derivative as a label.
+    math: [derivative, '$n*x**3', '3*$n*x**2']
+    body: |
+      axes = Axes(x_range=[-1,1,0.5], y_range=[-6,6,2], x_length=6, y_length=4)
+      cubic = axes.plot(lambda x: $n*x**3, color=BLUE)
+      label = Text(f"Derivative: {3*$n}x^2", font_size=30).to_edge(UP)
+      self.add(axes)
+      self.play(Create(cubic), FadeIn(label), run_time=0.6)
+  - id: integral-constant
+    family: calculus-visualization
+    split: train
+    topic: definite integral of a constant
+    difficulty: easy
+    instruction: Shade the area under y = $n from x = 0 to x = 2 and label its integral.
+    math: [integral, '$n', '2*$n', '0', '2']
+    body: |
+      axes = Axes(x_range=[0,3,1], y_range=[0,6,1], x_length=6, y_length=4)
+      graph = axes.plot(lambda x: $n, x_range=[0,2])
+      area = axes.get_area(graph, x_range=[0,2], color=TEAL)
+      self.add(axes, graph)
+      self.play(FadeIn(area), Write(Text(f"Integral = {2*$n}").to_edge(UP)), run_time=0.55)
+  - id: secant-quadratic
+    family: calculus-visualization
+    split: validation
+    topic: secant slope
+    difficulty: medium
+    instruction: On y = x squared connect the points at x = 0 and x = $n and display the secant slope.
+    math: [identity, '($n**2-0)/$n', '$n']
+    body: |
+      axes = Axes(x_range=[0,6,1], y_range=[0,30,5], x_length=6, y_length=4)
+      curve = axes.plot(lambda x: x*x, x_range=[0,$n])
+      secant = Line(axes.c2p(0,0), axes.c2p($n,$n**2), color=YELLOW)
+      self.add(axes, curve)
+      self.play(Create(secant), FadeIn(Text(f"Slope = {$n}").to_edge(UP)), run_time=0.5)
+  - id: stationary-quartic
+    family: calculus-visualization
+    split: test
+    topic: stationary point at the origin
+    difficulty: medium
+    instruction: Graph y = $n times x to the fourth on [-1,1] and mark its stationary point at x = 0.
+    math: [derivative-at, '$n*x**4', '0', '0']
+    body: |
+      axes = Axes(x_range=[-1,1,0.5], y_range=[-1,6,1], x_length=6, y_length=4)
+      curve = axes.plot(lambda x: $n*x**4, color=GREEN)
+      point = Dot(axes.c2p(0,0), color=YELLOW)
+      self.add(axes)
+      self.play(Create(curve), run_time=0.45)
+      self.play(GrowFromCenter(point), run_time=0.3)
+  - id: repair-missing-color
+    family: code-repair
+    split: train
+    topic: undefined color name
+    difficulty: easy
+    instruction: Repair the missing color constant so the $n-character label is blue. Preserve the animation.
+    repair: [BLUE, ULTRAVIOLET, NameError, ULTRAVIOLET]
+    body: |
+      label = Text("A"*$n, color=BLUE)
+      self.play(FadeIn(label), run_time=0.4)
+  - id: repair-parenthesis
+    family: code-repair
+    split: train
+    topic: unclosed call
+    difficulty: easy
+    instruction: Close the unclosed call while keeping the star with $n plus 3 points and the creation timing.
+    repair: ['), run_time=0.4)', '), run_time=0.4', SyntaxError, 'never closed']
+    body: |
+      star = Star(n=$n+3, outer_radius=1.8)
+      self.play(Create(star), run_time=0.4)
+  - id: repair-unknown-import
+    family: code-repair
+    split: validation
+    topic: unavailable Manim import
+    difficulty: easy
+    instruction: Correct the Manim import and preserve the quarter arc whose radius is $n divided by two.
+    repair: ['from manim import *', 'from manim import QuarterArcThatDoesNotExist', ImportError, QuarterArcThatDoesNotExist]
+    body: |
+      arc = Arc(radius=$n/2, angle=PI/2)
+      self.play(Create(arc), run_time=0.45)
+  - id: repair-length-keyword
+    family: code-repair
+    split: test
+    topic: invalid keyword argument
+    difficulty: medium
+    instruction: Correct the rectangle constructor keyword. Preserve the width $n and the height 1.
+    repair: ['width=', 'width_units=', TypeError, width_units]
+    body: |
+      rectangle = Rectangle(width=$n, height=1, color=GREEN)
+      self.play(DrawBorderThenFill(rectangle), run_time=0.45)
+  - id: staggered-arrival
+    family: timing-and-layout
+    split: train
+    topic: animation staggering
+    difficulty: easy
+    instruction: Place $n dots into one horizontal row and stagger their entrance from below.
+    body: |
+      row = VGroup(*(Dot() for _ in range($n))).arrange(RIGHT, buff=0.6)
+      self.play(LaggedStart(*(FadeIn(dot, shift=UP) for dot in row), lag_ratio=0.35), run_time=0.7)
+  - id: collision-free-caption
+    family: timing-and-layout
+    split: train
+    topic: caption placement
+    difficulty: easy
+    instruction: Put label Item $n below a large square and fade it in after creating the square.
+    body: |
+      box = Square(2.7, color=TEAL)
+      caption = Text(f"Item {$n}", font_size=32).next_to(box, DOWN, buff=0.35)
+      self.play(Create(box), run_time=0.4)
+      self.play(FadeIn(caption), run_time=0.3)
+  - id: pulse-emphasis
+    family: timing-and-layout
+    split: validation
+    topic: animation emphasis
+    difficulty: easy
+    instruction: Lay out $n numbered cards and emphasize the last twice with different colors.
+    body: |
+      labels = VGroup(*(Text(str(i)) for i in range(1,$n+1))).arrange(RIGHT, buff=0.65)
+      self.add(labels)
+      self.play(Indicate(labels[-1], color=YELLOW), run_time=0.35)
+      self.play(Indicate(labels[-1], color=TEAL), run_time=0.35)
+  - id: vertical-card-transition
+    family: timing-and-layout
+    split: test
+    topic: coordinated card transition
+    difficulty: medium
+    instruction: Show Card $n above two horizontal dividers and vertically exchange it for the next number.
+    body: |
+      start = Text(f"Card {$n}").shift(UP)
+      next_card = Text(f"Card {$n+1}").move_to(start)
+      dividers = VGroup(Line(LEFT*3, RIGHT*3), Line(LEFT*3, RIGHT*3).shift(DOWN))
+      self.add(dividers, start)
+      self.play(FadeOut(start, shift=UP), FadeIn(next_card, shift=UP), run_time=0.5)
+  - id: plan-vector-translation
+    family: plan-to-code
+    split: train
+    topic: vector addition
+    difficulty: medium
+    instruction: 'Execute this plan: show a horizontal arrow of length $n, move it one unit up, then leave it visible.'
+    math: [identity, '($n-0)**2', '$n**2']
+    body: |
+      arrow = Arrow(LEFT*$n/2, RIGHT*$n/2, buff=0)
+      self.play(GrowArrow(arrow), run_time=0.35)
+      self.play(arrow.animate.shift(UP), run_time=0.4)
+      self.wait(0.2)
+  - id: plan-angle-sweep
+    family: plan-to-code
+    split: train
+    topic: angle measurement
+    difficulty: easy
+    instruction: 'Execute this plan: show a baseline, draw a sweep of $n times 15 degrees, then show the degree count.'
+    math: [identity, '($n*15)/15', '$n']
+    body: |
+      base = Line(ORIGIN, RIGHT*2)
+      arc = Arc(radius=1.3, angle=$n*15*DEGREES, color=YELLOW)
+      label = Text(f"{$n*15} degrees", font_size=36).shift(DOWN)
+      self.add(base)
+      self.play(Create(arc), run_time=0.4)
+      self.play(FadeIn(label), run_time=0.25)
+  - id: plan-affine-point
+    family: plan-to-code
+    split: validation
+    topic: affine substitution
+    difficulty: medium
+    instruction: 'Execute this plan: draw axes, mark (x, 2x+1) for x = $n, and label its y value.'
+    math: [substitute, '2*x+1', '2*$n+1', '$n']
+    body: |
+      axes = Axes(x_range=[0,6,1], y_range=[0,12,2], x_length=6, y_length=4)
+      point = Dot(axes.c2p($n,2*$n+1), color=YELLOW)
+      label = Text(f"y = {2*$n+1}", font_size=30).next_to(point, RIGHT)
+      self.add(axes)
+      self.play(FadeIn(point), FadeIn(label), run_time=0.45)
+  - id: plan-counter-growth
+    family: plan-to-code
+    split: test
+    topic: counting increments
+    difficulty: easy
+    instruction: 'Execute this plan: display $n in the center, animate it increasing by two, and hold the result.'
+    math: [identity, '($n+2)-$n', '2']
+    body: |
+      count = Integer($n, color=GOLD, font_size=60, mob_class=Text)
+      self.add(count)
+      self.play(ChangeDecimalToValue(count, $n+2), run_time=0.6)
+      self.wait(0.2)

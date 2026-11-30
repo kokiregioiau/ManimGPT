@@ -1,0 +1,254 @@
+{
+  "name": "ManimBench-Lite v1",
+  "version": "manimbench-lite-v1",
+  "manim_version": "0.21.0",
+  "license": "MIT",
+  "provenance": "Original ManimGPT evaluation prompts authored separately from the scene corpus",
+  "cases": [
+    {
+      "id": "complete-square",
+      "family": "algebra",
+      "construction": "complete-square-vertex",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Animate completing the square for x^2 - 6x + 5. Show the intermediate +9 - 9 and the final vertex on a graph.",
+      "review": "Final form (x-3)^2-4; vertex (3,-4)."
+    },
+    {
+      "id": "absolute-value",
+      "family": "algebra",
+      "construction": "absolute-value-piecewise",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Graph y = |x - 2| and animate each linear branch separately, including the join point.",
+      "review": "Slopes -1 then +1; join (2,0)."
+    },
+    {
+      "id": "geometric-partial-sum",
+      "family": "algebra",
+      "construction": "finite-geometric-sum",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Use bars to show the first four terms of 1 + 1/2 + 1/4 + 1/8 and label their exact sum.",
+      "review": "Bar lengths halve; sum is 15/8."
+    },
+    {
+      "id": "eliminate-system",
+      "family": "algebra",
+      "construction": "two-equation-elimination",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Show elimination solving 2x+y=8 and x-y=1 by adding the equations, and display both coordinate values.",
+      "review": "3x=9, x=3, y=2."
+    },
+    {
+      "id": "conjugate",
+      "family": "algebra",
+      "construction": "complex-conjugation",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Show 2+3i and its complex conjugate on a complex plane. Animate the imaginary coordinate changing sign while the real coordinate stays fixed.",
+      "review": "Conjugate is 2-3i; both have real coordinate 2."
+    },
+    {
+      "id": "remainder",
+      "family": "algebra",
+      "construction": "polynomial-remainder-theorem",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Visualize the remainder theorem for dividing x^3 - 2x + 4 by x - 2. Substitute the correct value and label the remainder.",
+      "review": "f(2)=8-4+4=8."
+    },
+    {
+      "id": "inequality-sign",
+      "family": "algebra",
+      "construction": "inequality-multiply-negative",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Animate solving -2x < 6. Show the relation changing and draw the solution ray with the correct endpoint.",
+      "review": "x > -3; open boundary at -3 and ray to the right."
+    },
+    {
+      "id": "medians-centroid",
+      "family": "geometry",
+      "construction": "triangle-centroid",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Draw a non-equilateral triangle with vertices (-3,-1), (3,-1), (0,2). Mark all three side midpoints, draw the medians, and show their common point.",
+      "review": "Centroid (0,0); all medians join a vertex to the opposite midpoint."
+    },
+    {
+      "id": "inscribed-angle",
+      "family": "geometry",
+      "construction": "inscribed-angle-theorem",
+      "prompt": "Return a complete Python scene for Manim Community Edition. On a unit circle place A at (1,0), B at (0,1) and C at (-1,0). Show the minor central angle AOB and the inscribed angle ACB with degree labels.",
+      "review": "90 degrees at the center, 45 degrees at C."
+    },
+    {
+      "id": "circumcenter",
+      "family": "geometry",
+      "construction": "right-triangle-circumcircle",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Draw the right triangle (0,0), (4,0), (0,2), mark the circumcenter, and draw the circumcircle.",
+      "review": "Circumcenter (2,1) with radius sqrt(5). All three vertices lie on the circle."
+    },
+    {
+      "id": "shear",
+      "family": "geometry",
+      "construction": "horizontal-shear-area",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Show a 3-by-2 rectangle becoming a parallelogram by shifting its top edge right by one unit. Keep its bottom edge in place and label the area before and after.",
+      "review": "Base 3 and perpendicular height 2 give area 6 in both shapes."
+    },
+    {
+      "id": "dilation",
+      "family": "geometry",
+      "construction": "off-origin-dilation",
+      "prompt": "Return a complete Python scene for Manim Community Edition. On a plane mark center C=(1,1) and point P=(2,3). Draw the ray from C through P and show dilation by a factor of 2.",
+      "review": "P'=(3,5), with C,P,P' collinear in that order."
+    },
+    {
+      "id": "circle-tangent",
+      "family": "geometry",
+      "construction": "radius-perpendicular-tangent",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Draw a circle of radius 2 centered at the origin. Draw its radius to (2,0) and the tangent line there, and mark their right angle.",
+      "review": "Tangent x=2; horizontal radius and vertical tangent."
+    },
+    {
+      "id": "angle-addition",
+      "family": "geometry",
+      "construction": "angle-addition-geometry",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Draw three rays from a common origin at 0, 35, and 80 degrees. Reveal the two adjacent non-overlapping wedges, then label their combined angle.",
+      "review": "Adjacent wedges 35 and 45 degrees; total 80 degrees."
+    },
+    {
+      "id": "sine-slope",
+      "family": "calculus",
+      "construction": "trigonometric-point-derivative",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Graph y=sin(x) around x=0 and show its tangent at that point. Label the derivative evaluated at x=0.",
+      "review": "Tangent y=x locally; derivative cos(0)=1."
+    },
+    {
+      "id": "square-root-limit",
+      "family": "calculus",
+      "construction": "rationalized-radical-limit",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Animate rationalizing (sqrt(1+h)-1)/h near h=0. Show the rationalized expression and the limit as h approaches zero.",
+      "review": "1/(sqrt(1+h)+1) for h nonzero; limit 1/2."
+    },
+    {
+      "id": "midpoint-sum",
+      "family": "calculus",
+      "construction": "midpoint-riemann-sum",
+      "prompt": "Return a complete Python scene for Manim Community Edition. For y=x on [0,3], show three midpoint-rule rectangles and label their combined area. Use the midpoint height in each width-one interval.",
+      "review": "Heights 0.5, 1.5, and 2.5; sum 4.5."
+    },
+    {
+      "id": "piecewise-average",
+      "family": "calculus",
+      "construction": "piecewise-average-value",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Graph f(x)=1 on [0,2) and f(x)=4 on [2,3]. Shade the two rectangular areas and show the average value over [0,3].",
+      "review": "Areas 2 and 4, average (2+4)/3=2."
+    },
+    {
+      "id": "exponential-level",
+      "family": "calculus",
+      "construction": "continuous-exponential-growth",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Plot y=e^x from 0 to 2, draw the horizontal level y=2, and mark the intersection using its exact x-coordinate.",
+      "review": "Intersection at (ln(2),2)."
+    },
+    {
+      "id": "newton-first",
+      "family": "calculus",
+      "construction": "newton-iterate",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Illustrate one Newton step for solving x^2=2 starting at x=2. Draw y=x^2-2 and the tangent, then mark its x-intercept.",
+      "review": "At (2,2) the slope is 4; first iterate 3/2."
+    },
+    {
+      "id": "chain-rule",
+      "family": "calculus",
+      "construction": "chain-rule-composite",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Visually decompose f(x)=(2x+1)^3 into an inner and an outer function, then reveal its derivative and value at x=0.",
+      "review": "Derivative 6(2x+1)^2, and f'(0)=6."
+    },
+    {
+      "id": "tracker",
+      "family": "manim-api",
+      "construction": "value-tracker-dependent-dot",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Animate a ValueTracker from -2 to 2. A dot must continuously follow (t,0); show its final location without creating a new dot per frame.",
+      "review": "Dot moves continuously under the tracker; final x coordinate 2."
+    },
+    {
+      "id": "z-order",
+      "family": "manim-api",
+      "construction": "z-index-layering",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Create a red circle and a blue square overlapping the center. Add the circle first, but hold it above the square using z-index. Animate both fading in.",
+      "review": "Circle obscures the square where they overlap regardless of add order."
+    },
+    {
+      "id": "gradient",
+      "family": "manim-api",
+      "construction": "ordered-color-gradient",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Arrange five equal rectangles left to right and apply a BLUE-to-YELLOW gradient to the collection. Reveal the collection as one animation.",
+      "review": "Five rectangles; colors progress monotonically between requested endpoints."
+    },
+    {
+      "id": "camera-window",
+      "family": "manim-api",
+      "construction": "moving-camera-restore",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Start with two separated circles. Pan the MovingCameraScene camera to the left circle and zoom in, then restore the original framing.",
+      "review": "Camera frame changes and returns to its saved center and scale."
+    },
+    {
+      "id": "trace-curve",
+      "family": "manim-api",
+      "construction": "traced-path",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Move a yellow dot once along a circle and leave its trajectory visible. Use a persistent traced path distinct from the guide circle.",
+      "review": "Dot begins on path; tracer remains visible at the end."
+    },
+    {
+      "id": "arrow-brace",
+      "family": "manim-api",
+      "construction": "brace-with-caption",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Draw an arrow from LEFT to RIGHT and then introduce a brace below its span with a Text caption saying displacement.",
+      "review": "Brace follows the arrow's width and its caption is visible below it."
+    },
+    {
+      "id": "three-d-orientation",
+      "family": "manim-api",
+      "construction": "three-d-camera-angle",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Create ThreeDAxes and a blue Sphere of radius 1. Set a clearly oblique 3D camera orientation before animating the sphere in.",
+      "review": "ThreeDAxes and Sphere are visible from a non-front camera angle."
+    },
+    {
+      "id": "repair-data-coordinate",
+      "family": "code-repair",
+      "construction": "axes-coordinate-mapping",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Fix the dot placement. The current source passes world coordinates where a data point is intended. Place it at (2,1) on the axes.\n\nfrom manim import *\nclass Example(Scene):\n    def construct(self):\n        ax = Axes(x_range=[0, 4, 1], y_range=[0, 3, 1], x_length=8)\n        self.add(ax, Dot([2, 1, 0]))\n        self.wait()",
+      "review": "Use the axes coordinate transform to map (2,1)."
+    },
+    {
+      "id": "repair-shared-object",
+      "family": "code-repair",
+      "construction": "mobject-copy-aliasing",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Fix the aliasing error so a red moved copy appears to the right of the original blue circle. Both should be visible.\n\nfrom manim import *\nclass Example(Scene):\n    def construct(self):\n        left = Circle(color=BLUE).shift(LEFT*2)\n        right = left\n        right.set_color(RED).shift(RIGHT*4)\n        self.add(left, right)\n        self.wait()",
+      "review": "Copy the circle before recoloring and shifting it."
+    },
+    {
+      "id": "repair-animate-shift",
+      "family": "code-repair",
+      "construction": "animate-builder-missing",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Fix the animation call so the square moves upward over one second. Calling shift directly mutates the square and supplies the wrong object to play.\n\nfrom manim import *\nclass Example(Scene):\n    def construct(self):\n        square = Square()\n        self.add(square)\n        self.play(square.shift(UP), run_time=1)",
+      "review": "Pass the animate builder or an Animation that moves the square up."
+    },
+    {
+      "id": "repair-color-order",
+      "family": "code-repair",
+      "construction": "color-interpolation-direction",
+      "prompt": "Return a complete Python scene for Manim Community Edition. The requested gradient runs from red on the left to green on the right. Repair the reversed endpoints and preserve the row order.\n\nfrom manim import *\nclass Example(Scene):\n    def construct(self):\n        dots = VGroup(*(Dot() for _ in range(4))).arrange(RIGHT)\n        dots.set_color_by_gradient(GREEN, RED)\n        self.play(FadeIn(dots))",
+      "review": "Leftmost dot red and rightmost green; row order unchanged."
+    },
+    {
+      "id": "repair-move-on-path",
+      "family": "code-repair",
+      "construction": "path-start-position",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Remove the visible jump at the start of the path animation. Keep the square moving around a circle.\n\nfrom manim import *\nclass Example(Scene):\n    def construct(self):\n        track = Circle()\n        square = Square(side_length=0.25)\n        self.add(track, square)\n        self.wait(0.5)\n        self.play(MoveAlongPath(square, track))",
+      "review": "Square is placed at the path start before MoveAlongPath begins."
+    },
+    {
+      "id": "repair-angle-units",
+      "family": "code-repair",
+      "construction": "rotate-degree-radian-conversion",
+      "prompt": "Return a complete Python scene for Manim Community Edition. The arrow should rotate 30 degrees about its own center, but its rotation currently uses radians. Repair the angle without changing the arrow or rotation center.\n\nfrom manim import *\nclass Example(Scene):\n    def construct(self):\n        arrow = Arrow(LEFT, RIGHT)\n        self.add(arrow)\n        self.play(Rotate(arrow, angle=30, about_point=arrow.get_center()))",
+      "review": "Use 30*DEGREES or pi/6; rotate around arrow center."
+    },
+    {
+      "id": "repair-plot-domain",
+      "family": "code-repair",
+      "construction": "square-root-domain",
+      "prompt": "Return a complete Python scene for Manim Community Edition. Fix the square-root plot so it evaluates only its real domain while keeping the same axes. Animate drawing the corrected curve.\n\nfrom manim import *\nclass Example(Scene):\n    def construct(self):\n        axes = Axes(x_range=[-2, 4, 1], y_range=[0, 3, 1])\n        graph = axes.plot(lambda x: x**0.5)\n        self.add(axes)\n        self.play(Create(graph))",
+      "review": "Curve plotted only for 0 <= x <= 4; negative x-axis remains."
+    }
+  ]
+}

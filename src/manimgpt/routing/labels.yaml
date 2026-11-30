@@ -1,0 +1,34 @@
+version: manim-routing-v1
+construction_labels:
+  number-line-opposites: algebra
+  ratio-strips: algebra
+  linear-equation-reveal: algebra
+  place-value: algebra
+  distributive-expression: latex
+  power-product: latex
+  reciprocal-fraction: latex
+  binomial-difference: latex
+  odd-sum-staircase: proof
+  parity-pairs: proof
+  arithmetic-reversal: proof
+  contradiction-capacity: proof
+  perpendicular-bisector: geometry
+  central-angle-polygon: geometry
+  trapezoid-area: geometry
+  reflected-point: geometry
+  derivative-cubic: calculus
+  integral-constant: calculus
+  secant-quadratic: calculus
+  stationary-quartic: calculus
+  repair-missing-color: repair
+  repair-parenthesis: repair
+  repair-unknown-import: repair
+  repair-length-keyword: repair
+  staggered-arrival: sequencing
+  collision-free-caption: sequencing
+  pulse-emphasis: sequencing
+  vertical-card-transition: sequencing
+  plan-vector-translation: manim-api
+  plan-angle-sweep: manim-api
+  plan-affine-point: manim-api
+  plan-counter-growth: manim-api

@@ -1,0 +1,25 @@
+backbone: coder-0.5b-training
+seed: 42
+threads: 4
+max_sequence_length: 128
+rank: 4
+alpha: 8
+dropout: 0.05
+target_layers: [23]
+target_modules: [q_proj, v_proj]
+learning_rate: 0.0001
+weight_decay: 0.01
+wall_seconds_per_worker: 600
+runtime_headroom_mib: 512
+process_commit_limit_mib: 4096
+reference_width: 24
+reference_pretrain_steps: 100
+reference_expert_steps: 100
+reference_router_steps: 100
+reference_learning_rate: 0.01
+reference_balance_weight: 0.1
+# Phase 5 domain adapter: same LoRA targets and rank as the gate, trained through the layer-streamed path.
+domain_expert: calculus
+domain_max_sequence_length: 288
+domain_epochs: 6
+domain_learning_rate: 0.0005

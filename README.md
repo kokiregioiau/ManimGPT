@@ -1,0 +1,74 @@
+# ManimGPT
+
+ManimGPT is a local Windows Studio and command-line tool for turning math prompts into editable [Manim Community Edition](https://www.manim.community/) scenes. It runs Qwen2.5-Coder on the CPU, checks the generated Python, and renders approved scenes to preview or 720p MP4. The project includes reproducible benchmarks and CPU adapter experiments.
+
+## Get started on Windows
+
+Install [uv](https://docs.astral.sh/uv/), FFmpeg, and a TeX distribution that provides `latex` and `dvisvgm` on `PATH`. Then run these commands in the checkout from PowerShell.
+
+```powershell
+uv sync --locked --python 3.14 --extra manim --extra dataset --link-mode copy
+uv run --no-sync python scripts/fetch.py
+uv run --no-sync manimgpt doctor
+uv run --no-sync manimgpt ui
+```
+
+The fetch script downloads a pinned Windows CPU build of llama.cpp and the default GGUF weights, checking both against SHA-256. Studio opens in your browser on `127.0.0.1`. Use **Generate** for free-form code, **Verified** for supported math operations with checked operands, or **Recode** to repair an existing scene. Review the Python before approving the render. Studio uses a Windows Job Object to cap runtime and resources, so approved Python still runs with your account's filesystem and network permissions.
+
+## Scene generation and rendering
+
+| Workflow | What it does |
+| --- | --- |
+| Generate | Supports editable Manim CE Python with technique hints and static checks. Standard allows 4,096 context tokens and up to 1,536 output tokens. Long allows 8,192 context tokens and up to 3,072 output tokens. |
+| Verified | Builds supported scenes without model weights and checks the underlying math. Examples include power functions, derivatives, reflections, and differences of squares. |
+| Composed preview | Combines a secant-to-tangent animation and Riemann rectangles on one shared graph, with a typed plan and independently checked facts. |
+| Recode | Applies supported compatibility fixes, edits a selected region with the model, and displays the diff before render approval. |
+| Render and review | Produces MP4, samples frames, and records visual findings. LaTeX equations use Manim `MathTex`. An optional MiniMax review sends sampled frames outside the workstation only when requested. |
+
+Try a checked scene from PowerShell.
+
+```powershell
+uv run --no-sync manimgpt generate 'Reflect point (2, 3) across the x-axis.' --variant verified
+uv run --no-sync manimgpt models list
+uv run --no-sync manimgpt dataset validate
+```
+
+See the [Verified catalog](docs/verified-scenes.md), [Recode guide](docs/recode.md), and [Manim technique references](docs/manim-knowledge.md) for more examples. To enable cloud review, set `MINIMAX_API_KEY` in your local `.env` or point `key_file` in `configs/vision-critic.local.yaml` to your existing credentials file. The default sampling and service settings are in [vision-critic.yaml](configs/vision-critic.yaml).
+
+## Local models
+
+| Model selector | Weights | Disk size | Use |
+| --- | --- | ---: | --- |
+| `coder-3b-q2` | Qwen2.5-Coder 3B Q2_K | 1.38 GB | Default for the 8 GB Windows setup |
+| `coder-3b-q3` | Qwen2.5-Coder 3B Q3_K_M | 1.72 GB | More weight precision when enough RAM is available |
+| `coder-3b` | Qwen2.5-Coder 3B Q4_K_M | 2.10 GB | Highest weight precision of the registered 3B variants |
+| `coder-1.5b` | Qwen2.5-Coder 1.5B Q4_K_M | 1.12 GB | Smaller alternative when memory is tight |
+| `coder-0.5b` | Qwen2.5-Coder 0.5B Q4_K_M | 0.49 GB | Smallest inference baseline |
+
+Install another model with `uv run --no-sync python scripts/fetch.py coder-3b-q3`, then select it in Studio. The 3B profiles use an 8-bit KV cache. Available RAM varies with the desktop workload. ManimGPT preserves a memory reserve and stops a run if the machine reaches its emergency floor. In a local smoke test, Q3 generated a LaTeX rotation-matrix scene that rendered at 720p without source edits. A separate Q2 Long test produced invalid Python, so check and render each generated scene before using it.
+
+## GitHub Actions
+
+**Tests** runs the Python suite on Windows on pushes and pull requests. It installs the locked core and symbolic dependencies. The Windows desktop workflow still handles local inference and approved Manim rendering.
+
+**Codex coding task** runs on a fresh GitHub-hosted Ubuntu runner. It installs the locked testing environment and lets Codex implement a maintainer's task, run checks, and return a patch and summary as a downloadable artifact. The job uses a writable workspace and read-only repository access. Apply the patch on a review branch after inspecting it.
+
+1. Create the repository Actions secret `OPENAI_API_KEY` under **Settings** → **Secrets and variables** → **Actions**. Optionally set the Actions variable `CODEX_MODEL` to an API model available to the project. Otherwise Codex uses its default model.
+2. Open **Actions** → **Codex coding task** → **Run workflow** on the default branch. Enter a task with acceptance criteria and choose the reasoning effort. Workflow input and log output can be visible in a public repository, so keep credentials and private information out of the task text.
+3. Download the `codex-task-*` artifact. To inspect and apply the diff, use `git apply --check changes.patch` followed by `git apply changes.patch` from the checkout at the dispatched commit.
+
+GitHub provides standard hosted runners for public repositories. The OpenAI API usage is billed separately. See the [GitHub runner documentation](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job) and [official Codex Action](https://github.com/openai/codex-action/tree/306c6a196a99dcc6582530c396a19d2672d5e9ec).
+
+## Repository map
+
+| Path | Contents |
+| --- | --- |
+| [`src/manimgpt`](src/manimgpt) | Studio, CLI, CPU inference, scene planning, rendering, visual checks, and training code |
+| [`configs`](configs) | Pinned models, memory and decoding policy, and renderer settings |
+| [`benchmarks`](benchmarks) | Versioned benchmark prompts, score criteria, and checksums |
+| [`examples`](examples) | Standalone Manim examples for recoding |
+| [`experiments/cpu`](experiments/cpu) | Separate locked Python environment for CPU adapter experiments |
+| [`tests`](tests) | CLI, Studio, source, math, render, and training checks |
+| [`docs`](docs) | Architecture, benchmarks, and research in the [operations and research guide](docs/research-and-operations.md) |
+
+Generated model weights, run artifacts, and credentials are stored locally. The checked-in benchmark prompts, original corpus recipes, and documented commands support reproducing the experiments. The application is [MIT licensed](LICENSE). The 3B weights are provided separately under the [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/blob/f74adce6aa16316c625447af059dbebe4983757c/LICENSE).

@@ -1,0 +1,13 @@
+backend: .runtime/llama-b12436/llama-server.exe
+backend_release: b12436
+backend_archive_sha256: 61b6e12d67b77fe9c5d218d2aa5ff60fb14fd45bc071f65b569dc7fe557ecdb4
+context_tokens: 4096
+max_tokens: 1536
+threads: 4
+batch_tokens: 128
+repack_weights: false
+seed: 42
+temperature: 0.0
+startup_timeout_seconds: 90
+request_timeout_seconds: 300
+manim_version: 0.21.0

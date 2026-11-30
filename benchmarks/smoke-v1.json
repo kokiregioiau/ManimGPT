@@ -1,0 +1,30 @@
+{
+  "name": "ManimBench-Lite smoke v1",
+  "cases": [
+    {
+      "id": "parabola",
+      "family": "algebra",
+      "prompt": "Write a Manim CE scene that draws axes, animates the graph y = x^2 for -2 <= x <= 2, and adds the plain text label y = x^2. Set the axes ranges so the entire graph fits."
+    },
+    {
+      "id": "triangle",
+      "family": "geometry",
+      "prompt": "Write a Manim CE scene using Polygon with vertices (0, 0, 0), (3, 0, 0), and (0, 4, 0). Animate drawing the triangle, then show a Text label saying Area = 6."
+    },
+    {
+      "id": "tangent",
+      "family": "calculus",
+      "prompt": "Write a Manim CE scene drawing axes, y = x^2, and its tangent at x = 1. Plot the tangent line y = 2*x - 1 from x = 0 to x = 2 in a different color."
+    },
+    {
+      "id": "transform",
+      "family": "manim-api",
+      "prompt": "Write a short Manim CE scene that draws a blue Circle, uses Transform to turn it into a yellow Square, then waits for one second."
+    },
+    {
+      "id": "repair-create",
+      "family": "code-repair",
+      "prompt": "Return the corrected, complete Manim CE Python scene below. The installed Manim CE has no ShowCreation symbol. Preserve the circle, animation duration, and wait.\n\nfrom manim import *\n\nclass Demo(Scene):\n    def construct(self):\n        self.play(ShowCreation(Circle()), run_time=2)\n        self.wait(1)"
+    }
+  ]
+}

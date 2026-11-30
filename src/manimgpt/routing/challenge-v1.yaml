@@ -1,0 +1,51 @@
+version: routing-challenge-v1
+license: MIT
+prompts:
+  algebra:
+    - Simplify the two expressions on either side of an equality by collecting the like terms.
+    - Show how the logarithm of a product becomes a sum of logarithms for positive factors.
+    - Reorganize a rational expression so that the common polynomial factor cancels.
+    - Animate isolating an unknown exponent using a logarithm on both sides of an equation.
+    - Demonstrate how the coefficients of a quadratic determine the sum and product of its roots.
+  calculus:
+    - Indicate where the derivative changes sign on a smooth curve and label the local minima.
+    - Approximate a definite integral by trapezoids over intervals of unequal widths.
+    - Animate the left and right limits of a step function near its jump.
+    - Show instantaneous velocity as the derivative of the coordinates of a parametric path.
+    - Illustrate the two terms in the product rule using two changing side lengths of a rectangle.
+  geometry:
+    - Construct the bisector of an angle using arcs from the two arms.
+    - Mark the orthocenter as the intersection of the three altitudes of a triangle.
+    - Construct a perpendicular from a point outside a line and mark its foot on that line.
+    - Rotate a quadrilateral a quarter turn around one of its vertices and compare the side lengths.
+    - Illustrate the exterior angle theorem on a scalene triangle by extending one side.
+  latex:
+    - Typeset a summation with its lower and upper bounds in a single MathTex label.
+    - Format the numerator and denominator of a nested fraction so their grouping remains legible.
+    - Render the rows of an aligned LaTeX equation with the equals signs aligned.
+    - Use a braced TeX subscript for a vector component with two indices.
+    - Present a piecewise definition with a correctly sized left brace and readable cases.
+  manim-api:
+    - Use always_redraw so a connector remains attached to the centers of two moving shapes.
+    - Add a SurroundingRectangle that stays attached to a selected label when it moves.
+    - Use TransformFromCopy to leave the original object visible during a transformation.
+    - Use DashedVMobject to show a dashed copy of an existing path.
+    - Use a VGroup to scale and center several existing mobjects together.
+  proof:
+    - Storyboard a proof that the sum of two even integers is even by rewriting each number as a multiple of two.
+    - Make a storyboard that distinguishes the base case from the inductive step of a proof.
+    - Break a direct proof of the triangle inequality into visual steps with justification at each step.
+    - Show the assumption and contradiction separately in a proof that the square root of two is irrational.
+    - Plan a visual proof by cases for the sign of an absolute value.
+  repair:
+    - Fix my existing Manim scene that raises AttributeError when I try to move the axes label.
+    - Debug the NameError in my scene while preserving the visual result.
+    - Diagnose the TypeError raised by self.play in the code I already wrote.
+    - Correct the indentation error in construct so the code parses again.
+    - Repair the subplot that currently calls an unavailable Manim method.
+  sequencing:
+    - Move the caption away from the graph and show it only after the curve finishes drawing.
+    - Use a staggered entrance for the points and hold the final pose for one second.
+    - Arrange the two formulas vertically so the second appears below the first after a delay.
+    - Crossfade one title card into the next while keeping the background visible.
+    - Synchronize three reveals so the legend appears between the first and the last reveal.

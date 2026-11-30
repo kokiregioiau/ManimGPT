@@ -1,0 +1,84 @@
+name: Codex coding task
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Coding task and acceptance criteria
+        required: true
+        type: string
+      effort:
+        description: Reasoning effort
+        type: choice
+        default: high
+        options:
+          - medium
+          - high
+          - xhigh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-coding-task
+  cancel-in-progress: false
+
+jobs:
+  codex:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check availability of the OpenAI API key
+        env:
+          CODEX_CONFIGURED: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: |
+          if [[ "$CODEX_CONFIGURED" != 'true' ]]; then
+            echo '::error::Add OPENAI_API_KEY as a repository Actions secret before running this workflow.'
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.11.6'
+      - name: Install testing dependencies
+        run: uv sync --locked --python 3.14 --extra dataset
+      - name: Prepare Codex task
+        env:
+          CODEX_TASK: ${{ inputs.task }}
+        run: |
+          mkdir -p .codex-run
+          {
+            printf '%s\n' 'Implement the task below in the ManimGPT checkout.'
+            printf '%s\n' 'Check the project documentation and run the relevant tests with .venv/bin/python. Summarize the changes and any tests that need Windows.'
+            printf '\n%s\n' "$CODEX_TASK"
+          } > .codex-run/prompt.md
+      - name: Run Codex
+        id: codex
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .codex-run/prompt.md
+          output-file: .codex-run/summary.md
+          permission-profile: ':workspace'
+          safety-strategy: drop-sudo
+          model: ${{ vars.CODEX_MODEL }}
+          effort: ${{ inputs.effort }}
+      - name: Capture changes against the dispatched commit
+        if: ${{ !cancelled() && steps.codex.outcome != 'skipped' }}
+        run: |
+          git add --intent-to-add --all
+          git diff --no-ext-diff --no-textconv --binary "$GITHUB_SHA" -- . > .codex-run/changes.patch
+      - name: Upload changes and summary
+        if: ${{ !cancelled() && steps.codex.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codex-task-${{ github.run_id }}
+          path: |
+            .codex-run/changes.patch
+            .codex-run/summary.md
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

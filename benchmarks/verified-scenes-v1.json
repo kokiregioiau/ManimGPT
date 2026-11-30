@@ -1,0 +1,1076 @@
+{
+  "name": "Verified Scenes Challenge v1",
+  "version": "verified-scenes-v1",
+  "manim_version": "0.21.0",
+  "provenance": "Original prompts and independent expected values for ManimGPT",
+  "cases": [
+    {
+      "id": "stationary-power-1-1",
+      "family": "stationary_power",
+      "group": "stationary_power-1",
+      "prompt": "Graph y = 1x^2 on [-2, 3] and mark its stationary point.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "1",
+          "exponent": 2,
+          "interval": [
+            "-2",
+            "3"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-1-2",
+      "family": "stationary_power",
+      "group": "stationary_power-1",
+      "prompt": "Graph y = -2x^3 on [-2, 1] and mark its stationary point.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "-2",
+          "exponent": 3,
+          "interval": [
+            "-2",
+            "1"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-1-3",
+      "family": "stationary_power",
+      "group": "stationary_power-1",
+      "prompt": "Graph y = 3x^4 on [-1, 2] and mark its stationary point.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "3",
+          "exponent": 4,
+          "interval": [
+            "-1",
+            "2"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-1-4",
+      "family": "stationary_power",
+      "group": "stationary_power-1",
+      "prompt": "Graph y = 1/2x^5 on [-2, 2] and mark its stationary point.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "1/2",
+          "exponent": 5,
+          "interval": [
+            "-2",
+            "2"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-2-1",
+      "family": "stationary_power",
+      "group": "stationary_power-2",
+      "prompt": "Mark the stationary point of 2 times x^5 and plot it over [-1,2].",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "2",
+          "exponent": 5,
+          "interval": [
+            "-1",
+            "2"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-2-2",
+      "family": "stationary_power",
+      "group": "stationary_power-2",
+      "prompt": "Mark the stationary point of -3/2 times x^2 and plot it over [-3,1].",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "-3/2",
+          "exponent": 2,
+          "interval": [
+            "-3",
+            "1"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-2-3",
+      "family": "stationary_power",
+      "group": "stationary_power-2",
+      "prompt": "Mark the stationary point of 4 times x^6 and plot it over [-2,1].",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "4",
+          "exponent": 6,
+          "interval": [
+            "-2",
+            "1"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-2-4",
+      "family": "stationary_power",
+      "group": "stationary_power-2",
+      "prompt": "Mark the stationary point of -1 times x^7 and plot it over [-1,2].",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "-1",
+          "exponent": 7,
+          "interval": [
+            "-1",
+            "2"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-3-1",
+      "family": "stationary_power",
+      "group": "stationary_power-3",
+      "prompt": "Please plot -3*x**2 over [-4,1] and highlight the stationary point at x = 0.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "-3",
+          "exponent": 2,
+          "interval": [
+            "-4",
+            "1"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-3-2",
+      "family": "stationary_power",
+      "group": "stationary_power-3",
+      "prompt": "Please plot 1*x**8 over [-2,1] and highlight the stationary point at x = 0.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "1",
+          "exponent": 8,
+          "interval": [
+            "-2",
+            "1"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-3-3",
+      "family": "stationary_power",
+      "group": "stationary_power-3",
+      "prompt": "Please plot 2/3*x**3 over [-3,2] and highlight the stationary point at x = 0.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "2/3",
+          "exponent": 3,
+          "interval": [
+            "-3",
+            "2"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "stationary-power-3-4",
+      "family": "stationary_power",
+      "group": "stationary_power-3",
+      "prompt": "Please plot 5*x**2 over [-1,4] and highlight the stationary point at x = 0.",
+      "expected": {
+        "status": "verified",
+        "operation": "stationary_power",
+        "facts": {
+          "coefficient": "5",
+          "exponent": 2,
+          "interval": [
+            "-1",
+            "4"
+          ],
+          "stationary_point": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-1-1",
+      "family": "reflect_point",
+      "group": "reflect_point-1",
+      "prompt": "Reflect point (2, -7) across the x-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "2",
+            "-7"
+          ],
+          "axis": "x",
+          "result": [
+            "2",
+            "7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-1-2",
+      "family": "reflect_point",
+      "group": "reflect_point-1",
+      "prompt": "Reflect point (-3, 5) across the y-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "-3",
+            "5"
+          ],
+          "axis": "y",
+          "result": [
+            "3",
+            "5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-1-3",
+      "family": "reflect_point",
+      "group": "reflect_point-1",
+      "prompt": "Reflect point (1/3, 4) across the x-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "1/3",
+            "4"
+          ],
+          "axis": "x",
+          "result": [
+            "1/3",
+            "-4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-1-4",
+      "family": "reflect_point",
+      "group": "reflect_point-1",
+      "prompt": "Reflect point (0, -4) across the y-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "0",
+            "-4"
+          ],
+          "axis": "y",
+          "result": [
+            "0",
+            "-4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-2-1",
+      "family": "reflect_point",
+      "group": "reflect_point-2",
+      "prompt": "Across the vertical axis, reflect the point (-9,-1).",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "-9",
+            "-1"
+          ],
+          "axis": "y",
+          "result": [
+            "9",
+            "-1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-2-2",
+      "family": "reflect_point",
+      "group": "reflect_point-2",
+      "prompt": "Across the horizontal axis, reflect the point (5,0).",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "5",
+            "0"
+          ],
+          "axis": "x",
+          "result": [
+            "5",
+            "0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-2-3",
+      "family": "reflect_point",
+      "group": "reflect_point-2",
+      "prompt": "Across the horizontal axis, reflect the point (-1/2,3/5).",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "-1/2",
+            "3/5"
+          ],
+          "axis": "x",
+          "result": [
+            "-1/2",
+            "-3/5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-2-4",
+      "family": "reflect_point",
+      "group": "reflect_point-2",
+      "prompt": "Across the vertical axis, reflect the point (4,8).",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "4",
+            "8"
+          ],
+          "axis": "y",
+          "result": [
+            "-4",
+            "8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-3-1",
+      "family": "reflect_point",
+      "group": "reflect_point-3",
+      "prompt": "Animate the reflection of point (-6, 7) over the x-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "-6",
+            "7"
+          ],
+          "axis": "x",
+          "result": [
+            "-6",
+            "-7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-3-2",
+      "family": "reflect_point",
+      "group": "reflect_point-3",
+      "prompt": "Animate the reflection of point (8, -4) over the y-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "8",
+            "-4"
+          ],
+          "axis": "y",
+          "result": [
+            "-8",
+            "-4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-3-3",
+      "family": "reflect_point",
+      "group": "reflect_point-3",
+      "prompt": "Animate the reflection of point (1, -2) over the x-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "1",
+            "-2"
+          ],
+          "axis": "x",
+          "result": [
+            "1",
+            "2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reflect-point-3-4",
+      "family": "reflect_point",
+      "group": "reflect_point-3",
+      "prompt": "Animate the reflection of point (-2, 7/8) over the y-axis.",
+      "expected": {
+        "status": "verified",
+        "operation": "reflect_point",
+        "facts": {
+          "point": [
+            "-2",
+            "7/8"
+          ],
+          "axis": "y",
+          "result": [
+            "2",
+            "7/8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-1-1",
+      "family": "factor_difference",
+      "group": "factor_difference-1",
+      "prompt": "Factor x^2 - 6^2.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 6,
+          "constant": -36,
+          "factors": [
+            -6,
+            6
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-1-2",
+      "family": "factor_difference",
+      "group": "factor_difference-1",
+      "prompt": "Factor x^2 - 9^2.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 9,
+          "constant": -81,
+          "factors": [
+            -9,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-1-3",
+      "family": "factor_difference",
+      "group": "factor_difference-1",
+      "prompt": "Factor x^2 - 13^2.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 13,
+          "constant": -169,
+          "factors": [
+            -13,
+            13
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-1-4",
+      "family": "factor_difference",
+      "group": "factor_difference-1",
+      "prompt": "Factor x^2 - 24^2.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 24,
+          "constant": -576,
+          "factors": [
+            -24,
+            24
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-2-1",
+      "family": "factor_difference",
+      "group": "factor_difference-2",
+      "prompt": "Animate x**2 - 7**2 transforming into its factors.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 7,
+          "constant": -49,
+          "factors": [
+            -7,
+            7
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-2-2",
+      "family": "factor_difference",
+      "group": "factor_difference-2",
+      "prompt": "Animate x**2 - 10**2 transforming into its factors.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 10,
+          "constant": -100,
+          "factors": [
+            -10,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-2-3",
+      "family": "factor_difference",
+      "group": "factor_difference-2",
+      "prompt": "Animate x**2 - 19**2 transforming into its factors.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 19,
+          "constant": -361,
+          "factors": [
+            -19,
+            19
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-2-4",
+      "family": "factor_difference",
+      "group": "factor_difference-2",
+      "prompt": "Animate x**2 - 36**2 transforming into its factors.",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 36,
+          "constant": -1296,
+          "factors": [
+            -36,
+            36
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-3-1",
+      "family": "factor_difference",
+      "group": "factor_difference-3",
+      "prompt": "Show the factorization of x² - 8².",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 8,
+          "constant": -64,
+          "factors": [
+            -8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-3-2",
+      "family": "factor_difference",
+      "group": "factor_difference-3",
+      "prompt": "Show the factorization of x² - 11².",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 11,
+          "constant": -121,
+          "factors": [
+            -11,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-3-3",
+      "family": "factor_difference",
+      "group": "factor_difference-3",
+      "prompt": "Show the factorization of x² - 23².",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 23,
+          "constant": -529,
+          "factors": [
+            -23,
+            23
+          ]
+        }
+      }
+    },
+    {
+      "id": "factor-difference-3-4",
+      "family": "factor_difference",
+      "group": "factor_difference-3",
+      "prompt": "Show the factorization of x² - 49².",
+      "expected": {
+        "status": "verified",
+        "operation": "factor_difference",
+        "facts": {
+          "a": 49,
+          "constant": -2401,
+          "factors": [
+            -49,
+            49
+          ]
+        }
+      }
+    },
+    {
+      "id": "increment-integer-1-1",
+      "family": "increment_integer",
+      "group": "increment_integer-1",
+      "prompt": "Display -5, then increase it by 8 and hold.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": -5,
+          "delta": 8,
+          "end": 3,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-1-2",
+      "family": "increment_integer",
+      "group": "increment_integer-1",
+      "prompt": "Display 11, then increase it by -4 and hold.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 11,
+          "delta": -4,
+          "end": 7,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-1-3",
+      "family": "increment_integer",
+      "group": "increment_integer-1",
+      "prompt": "Display -7, then increase it by -6 and hold.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": -7,
+          "delta": -6,
+          "end": -13,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-1-4",
+      "family": "increment_integer",
+      "group": "increment_integer-1",
+      "prompt": "Display 9, then increase it by 0 and hold.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 9,
+          "delta": 0,
+          "end": 9,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-2-1",
+      "family": "increment_integer",
+      "group": "increment_integer-2",
+      "prompt": "Show 2 in the centre, add 11 to it, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 2,
+          "delta": 11,
+          "end": 13,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-2-2",
+      "family": "increment_integer",
+      "group": "increment_integer-2",
+      "prompt": "Show 93 in the centre, add 3 to it, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 93,
+          "delta": 3,
+          "end": 96,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-2-3",
+      "family": "increment_integer",
+      "group": "increment_integer-2",
+      "prompt": "Show -8 in the centre, add 9 to it, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": -8,
+          "delta": 9,
+          "end": 1,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-2-4",
+      "family": "increment_integer",
+      "group": "increment_integer-2",
+      "prompt": "Show 6 in the centre, add 7 to it, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 6,
+          "delta": 7,
+          "end": 13,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-3-1",
+      "family": "increment_integer",
+      "group": "increment_integer-3",
+      "prompt": "Animate -12 increasing by 15, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": -12,
+          "delta": 15,
+          "end": 3,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-3-2",
+      "family": "increment_integer",
+      "group": "increment_integer-3",
+      "prompt": "Animate 4 increasing by -10, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 4,
+          "delta": -10,
+          "end": -6,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-3-3",
+      "family": "increment_integer",
+      "group": "increment_integer-3",
+      "prompt": "Animate 25 increasing by 14, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 25,
+          "delta": 14,
+          "end": 39,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "increment-integer-3-4",
+      "family": "increment_integer",
+      "group": "increment_integer-3",
+      "prompt": "Animate 0 increasing by 19, and hold the result.",
+      "expected": {
+        "status": "verified",
+        "operation": "increment_integer",
+        "facts": {
+          "start": 0,
+          "delta": 19,
+          "end": 19,
+          "hold_seconds": 1
+        }
+      }
+    },
+    {
+      "id": "missing-axis-1",
+      "family": "decline",
+      "group": "missing-axis",
+      "prompt": "Reflect point (3, 4).",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "missing-axis-2",
+      "family": "decline",
+      "group": "missing-axis",
+      "prompt": "Reflect point (3, 4) across the x-axis or the y-axis.",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "missing-axis-3",
+      "family": "decline",
+      "group": "missing-axis",
+      "prompt": "Animate the reflection of the point (-6, 4).",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "missing-axis-4",
+      "family": "decline",
+      "group": "missing-axis",
+      "prompt": "Reflect point (1/2, 6) across the horizontal axis or the vertical axis.",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "missing-input-1",
+      "family": "decline",
+      "group": "missing-input",
+      "prompt": "Graph 2x^4 and mark the stationary point.",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "missing-input-2",
+      "family": "decline",
+      "group": "missing-input",
+      "prompt": "Factor x^2 - a square.",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "missing-input-3",
+      "family": "decline",
+      "group": "missing-input",
+      "prompt": "Show 14, then increase it.",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "missing-input-4",
+      "family": "decline",
+      "group": "missing-input",
+      "prompt": "Plot y = -3x^5 and label its stationary point.",
+      "expected": {
+        "status": "needs_clarification"
+      }
+    },
+    {
+      "id": "extra-instruction-1",
+      "family": "decline",
+      "group": "extra-instruction",
+      "prompt": "Reflect point (2, -3) across the x-axis and draw a tangent to the circle.",
+      "expected": {
+        "status": "unsupported"
+      }
+    },
+    {
+      "id": "extra-instruction-2",
+      "family": "decline",
+      "group": "extra-instruction",
+      "prompt": "Factor x^2 - 7^2 and prove the identity using areas.",
+      "expected": {
+        "status": "unsupported"
+      }
+    },
+    {
+      "id": "extra-instruction-3",
+      "family": "decline",
+      "group": "extra-instruction",
+      "prompt": "Display 4, then increase it by 6, and show the quadratic formula.",
+      "expected": {
+        "status": "unsupported"
+      }
+    },
+    {
+      "id": "extra-instruction-4",
+      "family": "decline",
+      "group": "extra-instruction",
+      "prompt": "Graph y = 3x^4 on [-1,2] and mark its stationary point, then rotate the camera.",
+      "expected": {
+        "status": "unsupported"
+      }
+    },
+    {
+      "id": "outside-catalog-1",
+      "family": "decline",
+      "group": "outside-catalog",
+      "prompt": "Draw the circumcircle of a right triangle.",
+      "expected": {
+        "status": "unsupported"
+      }
+    },
+    {
+      "id": "outside-catalog-2",
+      "family": "decline",
+      "group": "outside-catalog",
+      "prompt": "Write an animation of the chain rule for sin(x^2).",
+      "expected": {
+        "status": "unsupported"
+      }
+    },
+    {
+      "id": "outside-catalog-3",
+      "family": "decline",
+      "group": "outside-catalog",
+      "prompt": "Fix the order of colors in this gradient.",
+      "expected": {
+        "status": "unsupported"
+      }
+    },
+    {
+      "id": "outside-catalog-4",
+      "family": "decline",
+      "group": "outside-catalog",
+      "prompt": "Show x^2 + 9 changing into its factors.",
+      "expected": {
+        "status": "unsupported"
+      }
+    }
+  ]
+}

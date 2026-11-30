@@ -1,0 +1,6 @@
+preferred_available_mib: 1024
+minimum_available_mib: 512
+emergency_available_mib: 256
+pressure_seconds: 2.0
+sample_interval_seconds: 0.1
+sanity_allocation_mib: 16

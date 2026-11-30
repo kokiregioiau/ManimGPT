@@ -1,0 +1,8 @@
+enabled: true
+key_file: .env
+base_url: https://api.minimax.io/anthropic
+model: MiniMax-M3
+frames_per_render: 8
+max_image_width: 768
+max_tokens: 1800
+timeout_seconds: 90

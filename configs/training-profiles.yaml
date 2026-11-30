@@ -1,0 +1,23 @@
+# Named overrides of configs/training.yaml. Pass `--profile NAME` to `train domain` and `train compare`.
+# Each report records the applied values under configuration_overrides.
+
+# Capacity experiment, declared before training: every linear projection of block 23 at rank 8.
+# alpha / rank stays 2, as in the gate configuration. Fixed budget of 12 epochs (96 steps), no checkpoint selection,
+# so both held-out constructions per expert stay available for the control decision test.
+wide:
+  rank: 8
+  alpha: 16
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  domain_epochs: 12
+
+# Shared adapter, declared before training: the wide adapter configuration on all 64 training rows
+# (16 constructions, every expert). At most 5 epochs (320 steps). The epoch with the lowest validation loss is kept,
+# so the test split is the only clean held-out measurement. The worker wall limit is raised for the longer run.
+shared:
+  rank: 8
+  alpha: 16
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  domain_expert: shared
+  domain_epochs: 5
+  domain_select_epoch: true
+  wall_seconds_per_worker: 900

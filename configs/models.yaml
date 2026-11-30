@@ -1,0 +1,92 @@
+default: coder-3b-q2
+inference_profiles:
+  coder-3b:
+    kv_cache_type: q8_0
+    warmup: false
+  coder-3b-q3:
+    kv_cache_type: q8_0
+    warmup: false
+  coder-3b-q2:
+    kv_cache_type: q8_0
+    warmup: false
+models:
+  coder-0.5b:
+    repo: Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
+    revision: ebb2015119c907b064c512bf053e945850b5875f
+    license: Apache-2.0
+    format: GGUF
+    quantization: Q4_K_M
+    filename: qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+    size_bytes: 491400064
+    sha256: 1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32
+    tokenizer: GGUF-embedded Qwen2 BPE and upstream chat template
+    status: inference
+  coder-1.5b:
+    repo: Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
+    revision: f86cb2c1fa58255f8052cc32aeede1b7482d4361
+    license: Apache-2.0
+    format: GGUF
+    quantization: Q4_K_M
+    filename: qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+    size_bytes: 1117320768
+    sha256: cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046
+    tokenizer: GGUF-embedded Qwen2 BPE and upstream chat template
+    status: inference
+  coder-3b:
+    repo: Qwen/Qwen2.5-Coder-3B-Instruct-GGUF
+    revision: f74adce6aa16316c625447af059dbebe4983757c
+    license: Qwen Research License
+    format: GGUF
+    quantization: Q4_K_M
+    filename: qwen2.5-coder-3b-instruct-q4_k_m.gguf
+    size_bytes: 2104932800
+    sha256: 724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7
+    tokenizer: GGUF-embedded Qwen2 BPE and upstream chat template
+    status: inference
+  coder-3b-q3:
+    repo: Qwen/Qwen2.5-Coder-3B-Instruct-GGUF
+    revision: f74adce6aa16316c625447af059dbebe4983757c
+    license: Qwen Research License
+    format: GGUF
+    quantization: Q3_K_M
+    filename: qwen2.5-coder-3b-instruct-q3_k_m.gguf
+    size_bytes: 1724178880
+    sha256: fc3937db7dda9d9ef68ce1f63b5a84ac850ec3c07578461d645e5a88509348e3
+    tokenizer: GGUF-embedded Qwen2 BPE and upstream chat template
+    status: inference
+  coder-3b-q2:
+    repo: Qwen/Qwen2.5-Coder-3B-Instruct-GGUF
+    revision: f74adce6aa16316c625447af059dbebe4983757c
+    license: Qwen Research License
+    format: GGUF
+    quantization: Q2_K
+    filename: qwen2.5-coder-3b-instruct-q2_k.gguf
+    size_bytes: 1376856512
+    sha256: cf5862615f10e7d19131ec8c3223c51ac43b63a66a0607b44db2b6943144d607
+    tokenizer: GGUF-embedded Qwen2 BPE and upstream chat template
+    status: inference
+  coder-0.5b-training:
+    repo: Qwen/Qwen2.5-Coder-0.5B-Instruct
+    revision: ea3f2471cf1b1f0db85067f1ef93848e38e88c25
+    license: Apache-2.0
+    format: safetensors
+    tokenizer: tokenizer.json Git blob 443909a61d429dff23010e5bddd28ff530edda00
+    status: planned training candidate
+  qwen3.5-0.8b:
+    repo: Qwen/Qwen3.5-0.8B
+    revision: 2fc06364715b967f1860aea9cf38778875588b17
+    license: Apache-2.0
+    format: safetensors
+    tokenizer: tokenizer.json SHA-256 5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42
+    status: prospective baseline, compatibility untested
+  coder-0.5b-train-q4:
+    repo: Qwen/Qwen2.5-Coder-0.5B-Instruct
+    revision: ea3f2471cf1b1f0db85067f1ef93848e38e88c25
+    license: Apache-2.0
+    format: GGUF
+    quantization: Q4_K_M
+    filename: converted/coder-0.5b-training-ea3f2471cf1b-f16-1d2e880ba-Q4_K_M.gguf
+    size_bytes: 397807712
+    sha256: 3a57848f7291ebd40aec7c8c82c74e3ce964c50449e2be9e5c7d7c1227c6131e
+    tokenizer: GGUF-embedded, converted by llama.cpp 1d2e880ba from the training snapshot
+    status: adapter-base
