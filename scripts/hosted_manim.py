@@ -1,0 +1,165 @@
+"""Run bounded ManimGPT tasks on a GitHub-hosted Windows runner."""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from hashlib import sha256
+from pathlib import Path
+from statistics import median
+from tempfile import TemporaryDirectory
+
+from fetch import fetch_backend
+from manimgpt.config import ManimGPTError, load_config, write_json
+from manimgpt.evaluation.benchmark import benchmark
+from manimgpt.hardware.monitor import MIB, MemoryPolicy
+from manimgpt.models.loader import GENERATION_BUDGETS, Settings
+from manimgpt.models.registry import registry
+from manimgpt.studio import generate_scene, render_approved
+
+PROJECT = Path(__file__).resolve().parents[1]
+MODELS = ("coder-3b", "coder-3b-q3", "coder-3b-q2")
+
+
+def summary(text: str) -> None:
+    print(text, flush=True)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(path).open("a", encoding="utf-8") as stream:
+            stream.write(text + "\n")
+
+
+def model_cache(name: str) -> None:
+    model = registry(PROJECT)[1][name]
+    path = model.local_path(PROJECT)
+    # Checkout leaves LFS pointer files. Only discard the exact expected pointer.
+    if path.is_file() and path.stat().st_size < 1024:
+        pointer = (f"version https://git-lfs.github.com/spec/v1\n"
+                   f"oid sha256:{model.sha256}\nsize {model.size_bytes}\n")
+        if path.read_text(encoding="ascii") == pointer:
+            path.unlink()
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+        stream.write(f"path={path.relative_to(PROJECT).as_posix()}\nsha={model.sha256}\n")
+
+
+def fetch(name: str) -> None:
+    model = registry(PROJECT)[1][name]
+    target = model.local_path(PROJECT)
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(target.parent).free < model.size_bytes:
+            raise ManimGPTError(f"Insufficient disk space for {model.filename}")
+        with TemporaryDirectory(dir=target.parent) as directory:
+            temporary = Path(directory) / target.name
+            from manimgpt.training.assets import verify_asset
+
+            subprocess.run(["curl.exe", "--fail", "--silent", "--show-error", "--location",
+                            "--retry", "3", "--retry-all-errors", "--connect-timeout", "30",
+                            "--max-time", "300", "--output", str(temporary),
+                            model.download_url], check=True)
+            verify_asset(temporary, size=model.size_bytes, upstream_hash=model.sha256)
+            temporary.replace(target)
+    else:
+        model.verify(PROJECT)
+    fetch_backend(PROJECT)
+
+
+def compare(name: str, budget: str) -> int:
+    import json
+
+    model = registry(PROJECT)[1][name]
+    settings = Settings(**load_config(PROJECT, "inference")).for_budget(budget)
+    policy = MemoryPolicy(**load_config(PROJECT, "memory"))
+    run, failed = benchmark(PROJECT, [model], settings, policy,
+                            PROJECT / "benchmarks" / "hosted-inference.json", ["improved"])
+    entry = json.loads((run / "benchmark.json").read_bytes())["runs"][0]
+    if failed:
+        raise ManimGPTError(entry.get("error", "Benchmark did not finish. See the run artifact."))
+    cases = entry["variants"][0]["cases"]
+    session = json.loads(Path(entry["session_file"]).read_bytes())
+    readings = [session["initialization"], *(row["inference"]["memory"] for row in cases)]
+    peak = max(item["peak_backend_working_set_bytes"] for item in readings) / MIB
+    available = min(item["min_available_physical_bytes"] for item in readings) / MIB
+    rates = median(row["inference"]["tokens_per_second"] for row in cases)
+    passed = sum(row["static_pass"] for row in cases)
+    limited = sum(row["token_limit"] for row in cases)
+    summary(f"### {model.quantization} · {budget}\n\n"
+            f"Peak model working set **{peak:.0f} MiB**. Minimum available RAM **{available:.0f} MiB**. "
+            f"Median decode **{rates:.1f} tokens/s**. Static passes **{passed}/{len(cases)}**. "
+            f"Truncated outputs **{limited}**.\n\n"
+            "| Prompt | Static check | Wall time | Output tokens |\n"
+            "| --- | --- | ---: | ---: |\n" +
+            "\n".join(f"| {row['id']} | {'pass' if row['static_pass'] else 'fail'} | "
+                      f"{row['seconds']:.1f} s | {row['inference']['completion_tokens']} |" for row in cases))
+    return 0
+
+
+def generate(name: str, budget: str) -> int:
+    prompt = os.environ["MANIM_PROMPT"]
+    if not prompt.strip():
+        raise ManimGPTError("Enter a prompt for generate mode.")
+    result = generate_scene(PROJECT, prompt, name, compile_verified=False, budget=budget)
+    run = Path(result["run"])
+    draft = PROJECT / "hosted-draft"
+    draft.mkdir()
+    for filename in ("scene.py", "generation.json", "scene.raw.txt"):
+        if (run / filename).is_file():
+            shutil.copyfile(run / filename, draft / filename)
+    if not result["passed"]:
+        raise ManimGPTError("The draft failed static checks or reached its token limit. See the draft artifact.")
+    digest = sha256((draft / "scene.py").read_bytes()).hexdigest()
+    classes = ", ".join(result["checks"]["scene_classes"])
+    summary(f"Review the Python in the **manim-draft** artifact.\n\n"
+            f"Render inputs for this draft\n\n"
+            f"- Generation run ID: `{os.environ['GITHUB_RUN_ID']}`\n"
+            f"- Scene class: `{classes}`\n"
+            f"- Source SHA-256: `{digest}`")
+    return 0
+
+
+def render(smoke: bool, quality: str) -> int:
+    if smoke:
+        draft = generate_scene(PROJECT, "Reflect point (1/3, 4) across the x-axis.", variant="verified")
+        run = Path(draft["run"])
+        scene_class, = draft["checks"]["scene_classes"]
+        digest = draft["source_sha256"]
+    else:
+        run = PROJECT / "hosted-draft"
+        scene_class = os.environ["MANIM_SCENE"]
+        digest = os.environ["MANIM_SHA256"]
+    result = render_approved(PROJECT, run, digest, scene_class, quality=quality, reuse_checked=False)
+    write_json(PROJECT / "runs" / "hosted-render-result.json", result)
+    if not result["passed"]:
+        raise ManimGPTError(result["error"] or "Manim render failed.")
+    video = Path(result["render"]["video"])
+    subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-f", "null", "-"], check=True)
+    summary(f"Rendered and decoded **{video.name}** ({video.stat().st_size:,} bytes).")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "smoke", "render"))
+    parser.add_argument("--model", choices=MODELS, default=MODELS[0])
+    parser.add_argument("--budget", choices=GENERATION_BUDGETS, default="long")
+    parser.add_argument("--quality", choices=("preview", "720p"), default="720p")
+    args = parser.parse_args()
+    try:
+        if args.task == "model-cache":
+            model_cache(args.model)
+        elif args.task == "fetch":
+            fetch(args.model)
+        elif args.task == "compare":
+            return compare(args.model, args.budget)
+        elif args.task == "generate":
+            return generate(args.model, args.budget)
+        else:
+            return render(args.task == "smoke", args.quality)
+    except (ManimGPTError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"Hosted ManimGPT: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

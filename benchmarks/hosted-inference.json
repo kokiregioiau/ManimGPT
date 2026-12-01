@@ -1,0 +1,21 @@
+{
+  "name": "Hosted 3B quantization smoke benchmark",
+  "manim_version": "0.21.0",
+  "cases": [
+    {
+      "id": "reflection",
+      "family": "geometry",
+      "prompt": "Animate reflection of P=(2,3) across the x-axis to P'=(2,-3). Draw the plane, the distinct dots, and a dashed perpendicular. Label both points using raw LaTeX and hold the final frame."
+    },
+    {
+      "id": "rotation-matrix",
+      "family": "algebra",
+      "prompt": "Animate a 90-degree counterclockwise rotation of a vector from (2,1) to (-1,2). Show the rotation matrix and vector coordinates as a compact matrix equation in MathTex. Animate the vector on an equal-scale coordinate plane. Keep the equation and the plane in separate regions, with readable labels and a final hold."
+    },
+    {
+      "id": "derivative-graph",
+      "family": "calculus",
+      "prompt": "Animate the derivative of f(x)=x^3-3x with two labeled panels. In the left panel move a dot on the cubic and animate its tangent between x=-1.5 and x=1.5. In the right panel draw the exact derivative f'(x)=3x^2-3 and synchronize the derivative dot with the tangent. Include equations in LaTeX, mark the turning points at x=-1 and x=1, and hold the final frame. Keep all graph coordinates within the panels."
+    }
+  ]
+}

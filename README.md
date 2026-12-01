@@ -51,7 +51,21 @@ All listed inference weights are included in `models/`. After cloning with Git L
 
 ## GitHub Actions
 
-**Tests** runs the Python suite on Windows on pushes and pull requests. It installs the locked core and symbolic dependencies. The Windows desktop workflow still handles local inference and approved Manim rendering.
+**Tests** runs the Python suite on Windows on pushes and pull requests. It installs the locked core and symbolic dependencies.
+
+### Run scenes on a GitHub-hosted runner
+
+Open **Actions → Hosted ManimGPT → Run workflow** on the default branch. The workflow runs on GitHub's standard `windows-2025` CPU runner. It needs no API key and does not use your computer's RAM. [GitHub runner sizes](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+
+1. Choose **generate**, enter a scene prompt, and select a model. Start with **`coder-3b` (Q4_K_M)** and the **long** budget (8,192 context tokens, up to 3,072 output tokens). The **standard** budget uses 4,096 context tokens and up to 1,536 output tokens.
+2. Download **manim-draft** and review `scene.py`. The job summary lists the generation run ID, scene class, and source SHA-256.
+3. Run the workflow again with **render** and enter those three values. Choose **preview** (426×240) or **720p**. The **manim-render** artifact contains the MP4, rendered frames, and diagnostics. Changing the approved source fails the hash check.
+
+Use **compare** to run the same three prompts on Q2_K, Q3_K_M, and Q4_K_M. Each job reports peak model RAM, minimum available runner RAM, decode throughput, and static checks. A separate job renders a trusted LaTeX fixture and decodes the MP4. Static checks establish that a draft is a complete Python scene. Review its math, behavior, and visual layout before release. Maintainers can run this comparison for a same-repository PR by adding the `hosted-benchmark` label.
+
+The workflow downloads one pinned, already quantized GGUF per inference job from upstream and caches it by SHA-256. The checkout skips Git LFS downloads. The hosted render job needs no model. Prompts and run output in this public repository can be visible to others, and artifacts expire after seven days. The workflow is a batch tool. Each job gets a fresh runner, so use the desktop Studio for an interactive session.
+
+### Coding tasks
 
 **Codex coding task** runs on a fresh GitHub-hosted Ubuntu runner. It installs the locked testing environment and lets Codex implement a maintainer's task, run checks, and return a patch and summary as a downloadable artifact. The job uses a writable workspace and read-only repository access. Apply the patch on a review branch after inspecting it.
 
