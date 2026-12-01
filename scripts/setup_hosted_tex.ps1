@@ -15,8 +15,10 @@ $bin = Join-Path $install 'miktex\bin\x64'
 $env:PATH = "$bin;$env:PATH"
 latex --version
 if ($LASTEXITCODE) { throw 'LaTeX is unavailable after setup.' }
-miktex packages install standalone dvisvgm
-if ($LASTEXITCODE) { throw 'MiKTeX package installation failed.' }
+if (-not (Get-Command dvisvgm -ErrorAction SilentlyContinue)) {
+    miktex packages install dvisvgm
+    if ($LASTEXITCODE) { throw 'Could not install dvisvgm.' }
+}
 dvisvgm --version
 if ($LASTEXITCODE) { throw 'dvisvgm is unavailable after setup.' }
 Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin -Encoding utf8
