@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
@@ -20,6 +21,7 @@ from manimgpt.studio import generate_scene, render_approved
 
 PROJECT = Path(__file__).resolve().parents[1]
 MODELS = ("coder-3b", "coder-3b-q3", "coder-3b-q2")
+COMPARE_TIMEOUT_SECONDS = 120
 
 
 def summary(text: str) -> None:
@@ -68,25 +70,32 @@ def compare(name: str, budget: str) -> int:
     import json
 
     model = registry(PROJECT)[1][name]
-    settings = Settings(**load_config(PROJECT, "inference")).for_budget(budget)
+    settings = replace(Settings(**load_config(PROJECT, "inference")).for_budget(budget),
+                       request_timeout_seconds=COMPARE_TIMEOUT_SECONDS)
     policy = MemoryPolicy(**load_config(PROJECT, "memory"))
     run, failed = benchmark(PROJECT, [model], settings, policy,
                             PROJECT / "benchmarks" / "hosted-inference.json", ["improved"])
     entry = json.loads((run / "benchmark.json").read_bytes())["runs"][0]
-    if failed:
+    timed_out = failed and entry.get("error") == "Backend stopped after the configured operation timeout"
+    if failed and not timed_out:
         raise ManimGPTError(entry.get("error", "Benchmark did not finish. See the run artifact."))
-    cases = entry["variants"][0]["cases"]
+    variant = entry["variants"][0]
+    cases = variant["cases"]
     session = json.loads(Path(entry["session_file"]).read_bytes())
-    readings = [session["initialization"], *(row["inference"]["memory"] for row in cases)]
+    readings = [session["initialization"], *(request["memory"] for request in session["requests"])]
     peak = max(item["peak_backend_working_set_bytes"] for item in readings) / MIB
     available = min(item["min_available_physical_bytes"] for item in readings) / MIB
-    rates = median(row["inference"]["tokens_per_second"] for row in cases)
+    rate = f"{median(row['inference']['tokens_per_second'] for row in cases):.1f} tokens/s" if cases else "unavailable"
     passed = sum(row["static_pass"] for row in cases)
     limited = sum(row["token_limit"] for row in cases)
+    planned = variant["planned_cases"]
+    status = (f"Timed out after {COMPARE_TIMEOUT_SECONDS} s on one prompt. "
+              f"Completed {len(cases)}/{planned} prompts before the backend stopped."
+              if timed_out else f"Completed all {planned} prompts.")
     summary(f"### {model.quantization} · {budget}\n\n"
             f"Peak model working set **{peak:.0f} MiB**. Minimum available RAM **{available:.0f} MiB**. "
-            f"Median decode **{rates:.1f} tokens/s**. Static passes **{passed}/{len(cases)}**. "
-            f"Truncated outputs **{limited}**.\n\n"
+            f"Median decode **{rate}**. Static passes **{passed}/{planned}**. "
+            f"Truncated outputs **{limited}**. {status}\n\n"
             "| Prompt | Static check | Wall time | Output tokens |\n"
             "| --- | --- | ---: | ---: |\n" +
             "\n".join(f"| {row['id']} | {'pass' if row['static_pass'] else 'fail'} | "
