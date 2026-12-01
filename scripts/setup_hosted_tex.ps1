@@ -19,6 +19,11 @@ if (-not (Get-Command dvisvgm -ErrorAction SilentlyContinue)) {
     miktex packages install dvisvgm
     if ($LASTEXITCODE) { throw 'Could not install dvisvgm.' }
 }
+# The standalone class is bundled, but its preview dependency is optional.
+if (-not (kpsewhich preview.sty)) {
+    miktex packages install preview
+    if ($LASTEXITCODE) { throw 'Could not install the LaTeX preview package.' }
+}
 dvisvgm --version
 if ($LASTEXITCODE) { throw 'dvisvgm is unavailable after setup.' }
 Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin -Encoding utf8
