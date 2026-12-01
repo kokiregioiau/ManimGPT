@@ -118,6 +118,8 @@ def generate(name: str, budget: str) -> int:
 
 
 def render(smoke: bool, quality: str) -> int:
+    import av
+
     if smoke:
         draft = generate_scene(PROJECT, "Reflect point (1/3, 4) across the x-axis.", variant="verified")
         run = Path(draft["run"])
@@ -132,8 +134,11 @@ def render(smoke: bool, quality: str) -> int:
     if not result["passed"]:
         raise ManimGPTError(result["error"] or "Manim render failed.")
     video = Path(result["render"]["video"])
-    subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-f", "null", "-"], check=True)
-    summary(f"Rendered and decoded **{video.name}** ({video.stat().st_size:,} bytes).")
+    with av.open(str(video)) as container:
+        frame_count = sum(1 for _ in container.decode(video=0))
+    if not frame_count:
+        raise ManimGPTError("The rendered video had no decodable frames.")
+    summary(f"Rendered and decoded **{video.name}** ({video.stat().st_size:,} bytes, {frame_count} frames).")
     return 0
 
 

@@ -1,9 +1,5 @@
 $ErrorActionPreference = 'Stop'
 
-if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-    throw 'FFmpeg is required on the hosted renderer.'
-}
-
 # Official Basic MiKTeX installer. Use a new runner-local installation for reproducibility.
 $installer = Join-Path $env:RUNNER_TEMP 'basic-miktex-25.12-x64.exe'
 $install = Join-Path $env:RUNNER_TEMP 'MiKTeX'
