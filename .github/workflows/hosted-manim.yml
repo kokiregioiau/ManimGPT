@@ -8,7 +8,7 @@ on:
       task:
         description: Task to run
         type: choice
-        options: [compare, generate, render, smoke, storyboard-controls]
+        options: [compare, generate, render, smoke, storyboard-controls, paired-drafts]
         default: generate
       model:
         description: 3B model for generation (compare uses all three)
@@ -51,6 +51,11 @@ on:
         description: Try one measured correction for a checked storyboard layout
         type: boolean
         default: false
+      benchmark_family:
+        description: Held-out suite shard (paired evaluation only)
+        type: choice
+        options: [all, geometry, algebra, calculus, code-repair]
+        default: all
 
 permissions:
   contents: read
@@ -66,19 +71,22 @@ env:
 jobs:
   inference:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.task == 'compare' || inputs.task == 'generate')) ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.task == 'compare' || inputs.task == 'generate' || inputs.task == 'paired-drafts')) ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'hosted-benchmark'))
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(inputs.task == 'generate' && format('["{0}"]', inputs.model) || '["coder-3b","coder-3b-q3","coder-3b-q2"]') }}
+        model: ${{ fromJSON(inputs.task == 'generate' && format('["{0}"]', inputs.model) || inputs.task == 'paired-drafts' && '["coder-3b"]' || '["coder-3b","coder-3b-q3","coder-3b-q2"]') }}
+        family: ${{ fromJSON(inputs.task == 'paired-drafts' && (inputs.benchmark_family == 'all' && '["geometry","algebra","calculus","code-repair"]' || format('["{0}"]', inputs.benchmark_family)) || '["all"]') }}
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: ${{ inputs.task == 'paired-drafts' && 70 || 25 }}
     env:
       MANIM_MODEL: ${{ matrix.model }}
       MANIM_BUDGET: ${{ inputs.budget || 'long' }}
+      MANIM_FAMILY: ${{ matrix.family }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,7 +106,7 @@ jobs:
       - name: Fetch pinned CPU runtime and weights
         run: uv run --no-sync python scripts/hosted_manim.py fetch --model $env:MANIM_MODEL
       - name: Compare quantization
-        if: inputs.task != 'generate'
+        if: github.event_name == 'pull_request' || inputs.task == 'compare'
         run: uv run --no-sync python scripts/hosted_manim.py compare --model $env:MANIM_MODEL --budget $env:MANIM_BUDGET
       - name: Generate scene draft
         if: inputs.task == 'generate'
@@ -107,6 +115,15 @@ jobs:
           MANIM_GENERATION_MODE: ${{ inputs.generation_mode || 'python' }}
           MANIM_APPROACH: ${{ inputs.storyboard_approach || 'auto' }}
         run: uv run --no-sync python scripts/hosted_manim.py generate --model $env:MANIM_MODEL --budget $env:MANIM_BUDGET
+      - name: Generate paired drafts in a shared session
+        if: inputs.task == 'paired-drafts'
+        run: uv run --no-sync python scripts/hosted_manim.py paired-drafts --model $env:MANIM_MODEL --budget $env:MANIM_BUDGET --family $env:MANIM_FAMILY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && inputs.task == 'paired-drafts'
+        with:
+          name: paired-drafts-${{ matrix.family }}
+          path: runs/paired-drafts-*/
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && inputs.task == 'generate'
         with:
@@ -114,7 +131,7 @@ jobs:
           path: hosted-draft/
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always() && inputs.task != 'generate'
+        if: always() && (github.event_name == 'pull_request' || inputs.task == 'compare')
         with:
           name: benchmark-${{ matrix.model }}
           path: runs/bench-*/
@@ -122,7 +139,7 @@ jobs:
 
   render:
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.task != 'generate') ||
+      (github.event_name == 'workflow_dispatch' && inputs.task != 'generate' && inputs.task != 'paired-drafts') ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'hosted-benchmark'))

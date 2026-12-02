@@ -6,6 +6,7 @@ the same Job Object worker under the shared heavy-work lock and the physical-RAM
 """
 
 import json
+from contextlib import nullcontext
 from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import Path
@@ -44,7 +45,8 @@ def local_scene_plan(prompt: str, variant: str, *, storyboard_approach=None) -> 
 
 def generate_scene(project: Path, prompt: str, model_name: str | None = None, variant: str = "improved",
                    on_fragment=None, on_run=None, *, layout_hints=None, compile_verified=True,
-                   inference_settings=None, composed_planner="auto", budget="standard", storyboard_approach=None) -> dict:
+                   inference_settings=None, composed_planner="auto", budget="standard", storyboard_approach=None,
+                   shared_backend=None) -> dict:
     """Generate one scene, save the raw reply and extracted source, and statically check it (never executed)."""
     if budget not in GENERATION_BUDGETS:
         raise ManimGPTError("Choose the Standard or Long generation budget.")
@@ -61,7 +63,9 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
             policy = MemoryPolicy(**load_config(project, "memory"))
             default, models = registry(project)
             model = models[model_name or default]
-            with load_backend(project, model, settings, policy, run) as backend:
+            session = (nullcontext(shared_backend) if shared_backend is not None else
+                       load_backend(project, model, settings, policy, run))
+            with session as backend:
                 result, reply, timing = composed.model_plan(backend, prompt, result, on_fragment)
             selected_model = model.name
             write_text(run / "scene.raw.txt", reply)
@@ -137,10 +141,12 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         messages[0]["content"] += "\nPinned Manim CE API examples:\n" + "\n".join(card["example"] for card in examples)
     try:
         sampling = CODE_SAMPLING_ARGS if python_mode and inference_settings is None else ()
-        with load_backend(project, model, settings, policy, run, extra_args=sampling) as backend:
+        session = (nullcontext(shared_backend) if shared_backend is not None else
+                   load_backend(project, model, settings, policy, run, extra_args=sampling))
+        with session as backend:
             backend.report.update(messages=messages, variant=variant)
             reply, timing = complete(backend, messages, "completion", on_fragment=on_fragment,
-                                     fit_context=inference_settings is None)
+                                     fit_context=inference_settings is None or shared_backend is not None)
     except ManimGPTError as exc:
         raise ManimGPTError(f"{exc}\nRun directory: {run}") from exc
     checks = save_generation(reply, run, "scene")
@@ -149,7 +155,8 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
     issues = render_issues(source)
     if variant == "grounded":
         issues.extend(pinned_api_issues(source))
-    data = {"session": str(run / "session.json"), "inference": timing, "wall_seconds": perf_counter() - started,
+    session_run = shared_backend.run if shared_backend is not None else run
+    data = {"session": str(session_run / "session.json"), "inference": timing, "wall_seconds": perf_counter() - started,
             "prompt": prompt, "variant": variant, "model": model.name, "checks": checks, "review_required": True,
             "budget": budget,
             "token_limit_reached": truncated, "render_issues": issues, "techniques": techniques, "visual_rules": rules,

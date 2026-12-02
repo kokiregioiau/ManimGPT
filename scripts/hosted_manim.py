@@ -200,10 +200,11 @@ def render(smoke: bool, quality: str) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "tex-preflight",
-                                         "smoke", "render", "storyboard-controls"))
+                                         "smoke", "render", "storyboard-controls", "paired-drafts"))
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
     parser.add_argument("--budget", choices=GENERATION_BUDGETS, default="long")
     parser.add_argument("--quality", choices=("preview", "layout", "720p"), default="720p")
+    parser.add_argument("--family", choices=("geometry", "algebra", "calculus", "code-repair"))
     args = parser.parse_args()
     try:
         if args.task == "model-cache":
@@ -216,6 +217,13 @@ def main() -> int:
             return generate(args.model, args.budget)
         elif args.task == "tex-preflight":
             tex_preflight()
+        elif args.task == "paired-drafts":
+            from manimgpt.evaluation.storyboard_benchmark import generate_trials
+
+            run, report = generate_trials(PROJECT, args.family, args.model, args.budget)
+            summary(f"Paired {args.family} drafts in {run.name}. {report['counts']}")
+            if report.get("infrastructure_error"):
+                raise ManimGPTError(report["infrastructure_error"])
         elif args.task == "storyboard-controls":
             from manimgpt.evaluation.storyboard_controls import run_storyboard_controls
 
