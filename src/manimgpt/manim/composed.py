@@ -207,7 +207,7 @@ def _model_vector_plan(backend, prompt, expected, on_fragment):
     try:
         proposal = json.loads(reply)
         _keys(proposal, "version", "approach")
-        if (type(proposal["version"]) is not int or proposal["version"] != vector_storyboard.VERSION
+        if (type(proposal["version"]) is not int or proposal["version"] != 1
                 or proposal["approach"] not in vector_storyboard.APPROACHES or reached_token_limit(timing)):
             raise ValueError("Invalid storyboard decision.")
         u = vector_storyboard.point(spec["operands"]["u"])

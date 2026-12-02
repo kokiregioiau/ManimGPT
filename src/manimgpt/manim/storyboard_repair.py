@@ -23,7 +23,8 @@ def repair_candidate(spec, issues):
     old_position = plan["layout"]["equation"]
     new_position = "upper_right" if old_position == "right" else "right"
     u, v = (vectors.point(plan["operands"][name]) for name in ("u", "v"))
-    revision, revised_facts = vectors.validate(vectors.build(u, v, plan["approach"], new_position))
+    revision, revised_facts = vectors.validate(vectors.build(u, v, plan["approach"], new_position,
+                                                            version=plan["version"]))
     if facts != revised_facts or plan["beats"] != revision["beats"] or plan["objects"] != revision["objects"]:
         raise ManimGPTError("The layout revision changed the scene's math, beats, or objects.")
     return revision, finding, {"field": "layout.equation", "before": old_position, "after": new_position}

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from manimgpt.evaluation.suite import read_suite
 from manimgpt.manim import composed, vector_storyboard as vectors
 from manimgpt.manim.knowledge import api_examples
 from manimgpt.manim.render_check import pinned_api_issues
@@ -16,6 +17,19 @@ PROMPT = ("Animate the addition of two planar vectors on a coordinate plane. "
 
 
 class VectorStoryboardTests(TestCase):
+    def test_frozen_geometry_prompts_match_the_independent_oracle(self):
+        suite = Path(__file__).resolve().parents[1] / "benchmarks" / "hosted-storyboard-v1.json"
+        data, _ = read_suite(suite)
+        for case in data["cases"]:
+            if case["family"] == "geometry":
+                with self.subTest(case=case["id"]):
+                    plan, _ = composed.plan_request(case["prompt"])
+                    self.assertEqual(plan["facts"]["sum"], case["oracle"]["sum"])
+
+    def test_previous_vector_plan_can_be_replayed(self):
+        u, v = vectors.point(["2", "1"]), vectors.point(["1", "2"])
+        old = vectors.build(u, v, "head_to_tail", version=1)
+        self.assertIn("Write(label_equation)", composed.emit_source(json.loads(json.dumps(old))))
     def test_pinned_api_detects_bad_grid_keyword_in_generated_python(self):
         bad = "import manim as m\nplane = m.NumberPlane(grid_unit_size=1)"
         self.assertIn("grid_unit_size", pinned_api_issues(bad)[0])
@@ -36,6 +50,7 @@ class VectorStoryboardTests(TestCase):
                 compile(source, "scene.py", "exec")
                 self.assertEqual(spec["objects"]["result"]["end"], ["3", "3"])
                 self.assertNotIn("grid_unit_size", source)
+                self.assertIn("self.add(label_equation)\n        self.play(", source)
                 self.assertEqual(set(source_map["beats"]), {beat["id"] for beat in spec["beats"]})
                 self.assertIn("label_equation", composed.visual_contract(spec)["required"]["sum"])
                 if approach == "head_to_tail":

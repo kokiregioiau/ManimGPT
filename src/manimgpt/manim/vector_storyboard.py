@@ -7,7 +7,7 @@ from manimgpt.manim.latex import fraction_latex
 
 
 FAMILY = "vector_addition"
-VERSION = 1
+VERSION = 2
 APPROACHES = ("head_to_tail", "parallelogram", "two_routes")
 LAYOUTS = {"right": (3.2, 0.0), "upper_right": (3.2, 1.8), "right_margin": (5.4, 0.0)}
 ORIGIN = (Fraction(0), Fraction(0))
@@ -18,7 +18,7 @@ OPERANDS = re.compile(rf"\bu\s*=\s*{PAIR}\s*,?\s*(?:and\s+)?v\s*=\s*{PAIR}", re.
 ANSWER = re.compile(rf"\bu\s*\+\s*v\s*=\s*{PAIR}", re.I)
 REQUEST = re.compile(r"\b(?:add(?:ition|ing)?|sum|u\s*\+\s*v)\b", re.I)
 UNSUPPORTED = re.compile(r"\b(?:3d|three-dimensional|three vectors|cross product|dot product|"
-                         r"subtract(?:ion)?|animate subtraction|rotation|rotate|scale|camera)\b", re.I)
+                         r"subtract(?:ion)?|rotation|rotate|scale (?:u|v|both|each|the vectors?)|camera)\b", re.I)
 
 
 def point(values):
@@ -75,7 +75,7 @@ def requested_approach(prompt):
     return selected[0] if selected else None
 
 
-def build(u, v, approach, layout="right"):
+def build(u, v, approach, layout="right", *, version=VERSION):
     if approach not in APPROACHES or layout not in LAYOUTS:
         raise ValueError("Unknown vector storyboard approach or equation position.")
     total = add(u, v)
@@ -126,13 +126,14 @@ def build(u, v, approach, layout="right"):
     else:
         beat("first_route", "Move a copy of v to the tip of u.",
              [{"kind": "translate_copy", "object": "v_copy", "source": "v"}], 0.9)
+    equation = {"kind": "reveal", "object": "label_equation"} if version >= 2 else show("label_equation")
     beat("sum", "Connect the common origin to the endpoint and explain the coordinate sum.",
-         [show("result"), show("label_equation")], 0.8, 1.0)
+         [show("result"), equation], 0.8, 1.0)
     if approach == "two_routes":
         beat("reverse_route", "Reverse the order while keeping the resultant fixed.",
              [{"kind": "remove", "object": "v_copy"},
               {"kind": "translate_copy", "object": "u_copy", "source": "u"}], 0.9, 1.0)
-    return {"version": VERSION, "family": FAMILY, "approach": approach,
+    return {"version": version, "family": FAMILY, "approach": approach,
             "objective": "Explain planar vector addition as a geometric construction.",
             "operands": {"u": _pair(u), "v": _pair(v)}, "layout": {"equation": layout},
             "regions": {"diagram": [-6.4, -2.8, -0.2, 2.8], "equation": [0.2, -2.6, 6.4, 2.6],
@@ -142,12 +143,12 @@ def build(u, v, approach, layout="right"):
 
 
 def validate(spec):
-    if not isinstance(spec, dict) or type(spec.get("version")) is not int or spec.get("version") != VERSION:
+    if not isinstance(spec, dict) or type(spec.get("version")) is not int or spec.get("version") not in (1, VERSION):
         raise ValueError("Unsupported vector storyboard version.")
     try:
         operands, layout = spec["operands"], spec["layout"]
         u, v = point(operands["u"]), point(operands["v"])
-        expected = build(u, v, spec["approach"], layout["equation"])
+        expected = build(u, v, spec["approach"], layout["equation"], version=spec["version"])
     except (KeyError, TypeError, ZeroDivisionError) as exc:
         raise ValueError("Incomplete or invalid vector storyboard.") from exc
     if spec != expected:
@@ -209,8 +210,10 @@ def compile_source(spec):
                 animations.append(f"TransformFromCopy({operation['source']}, {name})")
             elif operation["kind"] == "remove":
                 animations.append(f"FadeOut({name})")
+            elif operation["kind"] == "reveal":
+                append(f"self.add({name})")
             else:
-                verb = {"arrow": "GrowArrow", "math": "Write", "point": "FadeIn", "guide": "Create"}[
+                verb = {"arrow": "GrowArrow", "point": "FadeIn", "guide": "Create", "math": "Write"}[
                     objects[name]["kind"]]
                 animations.append(f"{verb}({name})")
         animations = ", ".join(animations)
@@ -237,5 +240,6 @@ def visual_contract(spec):
             "endpoints": {name: {"kind": item["kind"], "start": item["start"], "end": item["end"]}
                           for name, item in spec["objects"].items() if "end" in item},
             "regions": {"label_equation": spec["regions"]["equation"], "label_title": spec["regions"]["heading"]},
+            "instant_labels": ["label_equation"] if spec["version"] >= 2 else [],
             "source_map": compile_source(spec)[1],
             "transitions": [beat["id"] for beat in beats]}

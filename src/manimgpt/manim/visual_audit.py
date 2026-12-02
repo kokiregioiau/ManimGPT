@@ -10,7 +10,7 @@ if __package__:
 else:  # Loaded by the isolated Windows render worker.
     from frame_evidence import DarkTimeline, MIN_DARK_SECONDS
 
-AUDIT_VERSION = "visual-v3"
+AUDIT_VERSION = "visual-v4"
 MIN_PAINT_OPACITY = 0.20
 
 
@@ -62,6 +62,7 @@ class FrameReview:
         self.next_label_id = 1
         self.active_issues = set()
         self.motion = {}
+        self.first_visible_labels = {}
         self.comparison_at = comparison_at
         self.comparison_frame = None
 
@@ -153,17 +154,24 @@ class FrameReview:
             left, top, right, bottom = box
             boxes[name] = box
             label_values[name] = str(getattr(mob, "original_text", getattr(mob, "tex_string", "")))[:240]
+            if name in self.contract.get("instant_labels", ()) and name not in self.first_visible_labels:
+                self.first_visible_labels[name] = {
+                    "step": step, "timestamp_s": timestamp,
+                    "height_at_720p": round(float(bottom - top) * 720 / height, 2),
+                    "frame": self.save_frame(frame, timestamp, step, 24),
+                }
             if left < -1 or top < -1 or right > width + 1 or bottom > height + 1:
                 add("clipping", (name,), "The label extends beyond the camera frame.")
             region = self.contract.get("regions", {}).get(name)
-            if region and stable:
+            if region:
                 corners = camera.points_to_pixel_coords(mob, np.array([(*region[:2], 0), (*region[2:], 0)]))
                 min_x, min_y = corners.min(axis=0)
                 max_x, max_y = corners.max(axis=0)
                 if left < min_x or right > max_x or top < min_y or bottom > max_y:
                     add("layout_region", (name,), "The label extends outside its storyboard region.")
-            if stable and self.contract and (bottom - top) * 720 / height < 16:
-                add("small_text", (name,), "The settled label height is below 16 px at 720p.")
+            if self.contract and (stable or name in self.contract.get("instant_labels", ())):
+                if (bottom - top) * 720 / height < 16:
+                    add("small_text", (name,), "The displayed label height is below 16 px at 720p.")
         if self.timeline.observe(frame, start, end, visible_label=bool(boxes)):
             dark_start = round(self.timeline.start, 4)
             if dark_start not in self.dark_frames:
@@ -289,4 +297,5 @@ class FrameReview:
         status = "findings" if issues else "passed" if complete else "partial"
         return {"status": status, "coverage": "checked" if complete else "partial",
                 "checked_frames": self.checked_frames, "frames": self.frames,
+                "first_visible_labels": self.first_visible_labels,
                 "issues": issues, "timeline": timeline, "comparison_frame": self.comparison_frame, "error": self.error}
