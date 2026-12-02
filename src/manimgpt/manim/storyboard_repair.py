@@ -94,6 +94,7 @@ def _frame_evidence(run, review, index):
 
 def revision_evidence(project, before_run, before, after_run, after):
     """Recompute proof from the exact compiler plans, renders and evidence images."""
+    before_run, after_run = before_run.resolve(), after_run.resolve()
     before_draft, original = _source_run(project, before)
     after_draft, revised = _source_run(project, after)
     before_review, after_review = before["visual_review"], after["visual_review"]

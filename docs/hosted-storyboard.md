@@ -50,4 +50,6 @@ Report exact counts out of the full planned set for each condition. Report suppo
    uv run --no-sync python scripts/report_storyboard_benchmark.py --artifacts output/paired-renders --output output/paired-summary.json --blind-sample output/paired-blind-review
    ```
 
-   Share the blind review folder without its separate key. To add completed ratings, rerun with `--reviews <ratings.csv>` and `--review-key <paired-blind-review-key.json>`. The report keeps unscored reviews and unknown token costs explicit. It reports model and render time separately from setup unless supplied measured overhead by condition.
+   Share the blind review folder without its separate key. To add completed ratings, rerun with `--reviews <ratings.csv>` and `--review-key <paired-blind-review-key.json>`. The report keeps unscored reviews and unknown token costs explicit.
+
+5. For actual runner time, save `gh api --method GET repos/kokiregioiau/ManimGPT/actions/runs/<run-id>/jobs -f per_page=100` as `jobs-<run-id>.json` for the generation run and each render run. Pass their directory to `--job-metadata`. The default allocation divides residual shared job time equally across the four conditions. Supply `--overhead` with measured seconds per condition to specify a different allocation. The [results](hosted-storyboard-results.md) include the actual elapsed runner total and allocation assumptions.

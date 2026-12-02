@@ -81,7 +81,8 @@ class VisualWorkflowTests(unittest.TestCase):
             new_frame.write_bytes(b"after frame")
             after["visual_review"].update(frames=[frame | {"path": str(new_frame)}], comparison_frame=0)
             write_json(new_clip.parent / "report.json", after)
-            proof = revision_evidence(project, old_clip.parent, before, new_clip.parent, after)
+            alternate_spelling = old_clip.parent / ".." / old_clip.parent.name
+            proof = revision_evidence(project, alternate_spelling, before, new_clip.parent, after)
             self.assertEqual(proof["status"], "verified")
             write_json(new_clip.parent / "storyboard-repair.json", proof)
             self.assertEqual(learned_layout(project, "vector_addition"), ({}, []))

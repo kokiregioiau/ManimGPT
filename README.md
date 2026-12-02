@@ -63,11 +63,13 @@ Open **Actions → Hosted ManimGPT → Run workflow** on the default branch. The
 
 Try `Show planar vector addition for u=(2,1) and v=(1,2).` in storyboard mode. With **auto**, the model can choose an approach. Override it with **head to tail**, **parallelogram**, or **two routes** using the storyboard approach input. The draft artifact includes the mathematical plan, editable Python, and source lines for each beat. **Smoke** runs a checked sample through LaTeX and the renderer without a model.
 
-For a checked storyboard layout render, enable **repair_layout** to try one equation placement correction when the preview detects clipping or a collision. If verified, the preview job publishes a revised **manim-draft** and its new approval hash. Review the change before requesting the final render. **storyboard-controls** renders a clean hold, a deliberate clipping and repair pair, and a scene whose video renders but whose resultant vector is wrong.
+For a checked storyboard layout render, enable **repair_layout** to try one equation placement correction when the preview detects clipping or a collision. If verified, the preview job publishes a revised **manim-draft** and its new approval hash. Review the change before requesting the final render. **storyboard-controls** checks an intentional hold, a deliberately frozen moving beat, a clipping repair, and a playable scene with a mathematically wrong resultant vector. In Studio, **Remember verified correction** applies a measured equation placement rule to later vector drafts after confirmation. You can disable the rule from a draft that used it.
 
 Use **compare** to run the same three prompts on Q2_K, Q3_K_M, and Q4_K_M. Each job reports peak model RAM, minimum available runner RAM, decode throughput, and static checks. Compare mode allows two minutes per prompt and reports partial results if a model times out. A separate job renders a trusted LaTeX fixture and decodes the MP4. Static checks cover Python syntax and scene structure. Review the math, behavior, and visual layout before release. Maintainers can run this comparison for a same-repository PR by adding the `hosted-benchmark` label.
 
 The workflow downloads one pinned, already quantized GGUF per inference job from upstream and caches it by SHA-256. The checkout skips Git LFS downloads. The hosted render job needs no model. Prompts and run output in this public repository can be visible to others, and artifacts expire after seven days. The workflow is a batch tool. Each job gets a fresh runner, so use the desktop Studio for an interactive session.
+
+See the [24-prompt hosted evaluation](docs/hosted-storyboard-results.md) for measured coverage, failure rates, and token and runner costs. The [benchmark guide](docs/hosted-storyboard.md) describes how to reproduce the four conditions.
 
 ### Coding tasks
 
