@@ -1,11 +1,11 @@
-"""Typed calculus scenes sharing a function, axes and animation timeline."""
+"""Checked scene plans and deterministic Manim source generation."""
 
 import json
 import re
 from fractions import Fraction
 from textwrap import indent
 
-from manimgpt.manim import advanced
+from manimgpt.manim import advanced, vector_storyboard
 from manimgpt.manim.generator import reached_token_limit
 from manimgpt.manim.latex import monomial_latex
 from manimgpt.manim.verified import Request, decision, parse_request
@@ -59,6 +59,12 @@ sep ::= ws "," ws
 ws ::= [ \t\r\n]{0,8}
 """
 
+VECTOR_GRAMMAR = r"""
+root ::= "{" ws "\"version\"" ws ":" ws "1" ws "," ws "\"approach\"" ws ":" ws approach ws "}" ws
+approach ::= "\"head_to_tail\"" | "\"parallelogram\"" | "\"two_routes\""
+ws ::= [ \t\r\n]{0,8}
+"""
+
 
 def _fraction(value):
     if not isinstance(value, str) or not re.fullmatch(advanced.FRACTION, value):
@@ -73,6 +79,8 @@ def _keys(record, *keys):
 
 def validate(spec):
     """Recompute the facts from data. Model output cannot supply answers or source."""
+    if isinstance(spec, dict) and spec.get("family") == vector_storyboard.FAMILY:
+        return vector_storyboard.validate(spec)
     _keys(spec, "version", "graph", "steps")
     if type(spec["version"]) is not int or spec["version"] != VERSION:
         raise ValueError("Unsupported ManimIR version.")
@@ -125,8 +133,19 @@ def _riemann(left, right, count, method):
     return {"kind": "riemann_sum", "interval": [left, right], "count": count, "method": method}
 
 
-def plan_request(prompt):
+def plan_request(prompt, approach=None):
     """Return the locally bound request and whether its form uses the optional planner."""
+    try:
+        operands = vector_storyboard.parse_operands(prompt)
+        if operands is not None:
+            selected = approach or vector_storyboard.requested_approach(prompt)
+            spec, facts = vector_storyboard.validate(vector_storyboard.build(*operands, selected or "head_to_tail"))
+            return decision("verified", "The two operands and their sum were checked.",
+                            operation="composed", ir=spec, facts=facts, approach_locked=selected is not None), selected is None
+        if approach is not None:
+            raise ValueError("A storyboard approach requires two named vectors u and v.")
+    except (ValueError, ZeroDivisionError) as exc:
+        return decision("needs_clarification", str(exc), operation="composed"), False
     request = parse_request(prompt)
     text = re.sub(r"\s+", " ", prompt.strip().removesuffix(".")).lower()
     text = text.removeprefix("please ")
@@ -154,6 +173,9 @@ def plan_request(prompt):
 
 
 def model_plan(backend, prompt, expected, on_fragment=None):
+    spec = expected["ir"]
+    if spec.get("family") == vector_storyboard.FAMILY:
+        return _model_vector_plan(backend, prompt, expected, on_fragment)
     instruction = (
         'Copy the requested math into the constrained JSON. The graph coefficient is the signed multiplier of x '
         '(default 1) and degree is the exponent (default 1). A secant needs the x after "at". '
@@ -172,7 +194,35 @@ def model_plan(backend, prompt, expected, on_fragment=None):
     return expected, reply, timing
 
 
+def _model_vector_plan(backend, prompt, expected, on_fragment):
+    instruction = (
+        'Choose one teaching approach for adding the two vectors. Return version 1 and approach. '
+        'Use head_to_tail for moving one arrow to the tip of the other, parallelogram to show both translated sides, '
+        'or two_routes to teach why the order can be reversed. Output only the JSON decision.'
+    )
+    reply, timing = complete(backend, [{"role": "system", "content": instruction}, {"role": "user", "content": prompt}],
+                             "vector-storyboard", {"grammar": VECTOR_GRAMMAR}, on_fragment,
+                             max_tokens=min(512, backend.settings.max_tokens), fit_context=True)
+    spec = expected["ir"]
+    try:
+        proposal = json.loads(reply)
+        _keys(proposal, "version", "approach")
+        if (type(proposal["version"]) is not int or proposal["version"] != vector_storyboard.VERSION
+                or proposal["approach"] not in vector_storyboard.APPROACHES or reached_token_limit(timing)):
+            raise ValueError("Invalid storyboard decision.")
+        u = vector_storyboard.point(spec["operands"]["u"])
+        v = vector_storyboard.point(spec["operands"]["v"])
+        selected = spec["approach"] if expected["approach_locked"] else proposal["approach"]
+        plan, facts = vector_storyboard.validate(vector_storyboard.build(u, v, selected))
+    except (ValueError, RecursionError):
+        return decision("needs_clarification", "Choose a vector storyboard approach explicitly.",
+                        operation="composed"), reply, timing
+    return expected | {"ir": plan, "facts": facts, "suggested_approach": proposal["approach"]}, reply, timing
+
+
 def emit_source(spec):
+    if spec.get("family") == vector_storyboard.FAMILY:
+        return vector_storyboard.compile_source(spec)[0]
     ir, facts = validate(spec)
     secant, riemann = facts.get("secant_limit"), facts.get("riemann_sum")
     graph = ir["graph"]
@@ -220,6 +270,8 @@ self.play(FadeIn(title), FadeIn(legend), Create(axes), Create(curve))"""]
 
 
 def visual_contract(spec):
+    if spec.get("family") == vector_storyboard.FAMILY:
+        return vector_storyboard.visual_contract(spec)
     _, facts = validate(spec)
     required, text, motion, absent = {}, {}, {}, {}
     shared = ["axes", "curve", "label_title", "label_function"]

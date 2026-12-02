@@ -110,17 +110,29 @@ def generate(name: str, budget: str) -> int:
     prompt = os.environ["MANIM_PROMPT"]
     if not prompt.strip():
         raise ManimGPTError("Enter a prompt for generate mode.")
-    result = generate_scene(PROJECT, prompt, name, compile_verified=False, budget=budget)
+    variant = "composed" if os.environ.get("MANIM_GENERATION_MODE") == "storyboard" else "improved"
+    approach = os.environ.get("MANIM_APPROACH", "auto")
+    if approach != "auto" and variant != "composed":
+        raise ManimGPTError("Choose storyboard mode to override its approach.")
+    result = generate_scene(PROJECT, prompt, name, variant, compile_verified=False, budget=budget,
+                            storyboard_approach=approach if approach != "auto" else None)
     run = Path(result["run"])
     draft = PROJECT / "hosted-draft"
     draft.mkdir()
-    for filename in ("scene.py", "generation.json", "scene.raw.txt"):
+    for filename in ("scene.py", "generation.json", "scene.raw.txt", "storyboard.json", "session.json"):
         if (run / filename).is_file():
             shutil.copyfile(run / filename, draft / filename)
     if not result["passed"]:
-        raise ManimGPTError("The draft failed static checks or reached its token limit. See the draft artifact.")
+        reason = result.get("decision", {}).get("reason")
+        raise ManimGPTError(reason or "The draft failed static checks or reached its token limit. See the draft artifact.")
     digest = sha256((draft / "scene.py").read_bytes()).hexdigest()
     classes = ", ".join(result["checks"]["scene_classes"])
+    inference = result.get("inference") or {}
+    if inference:
+        summary(f"Generation used {inference['input_tokens']} input and {inference['completion_tokens']} output tokens.")
+    storyboard = result.get("manim_ir") or {}
+    if selected := storyboard.get("approach"):
+        summary(f"Storyboard approach: **{selected.replace('_', ' ')}**.")
     summary(f"Review the Python in the **manim-draft** artifact.\n\n"
             f"Render inputs for this draft\n\n"
             f"- Generation run ID: `{os.environ['GITHUB_RUN_ID']}`\n"

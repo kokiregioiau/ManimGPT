@@ -339,7 +339,7 @@ function budgetPicker() {
     <option value="long" ${S.budget === 'long' ? 'selected' : ''}>Long budget</option>
   </select>`;
 }
-async function send() {
+async function send(storyboardApproach) {
   if (genActive()) {
     if (S.chat.jobId) await api(`/api/jobs/${S.chat.jobId}/cancel`, {}).catch(() => {});
     return;
@@ -354,7 +354,8 @@ async function send() {
   history.replaceState(null, '', '#/chat'); S.arg = null;
   update();
   try {
-    const job = await api('/api/jobs', { kind: 'generate', prompt, variant: chat.variant, model, budget });
+    const job = await api('/api/jobs', { kind: 'generate', prompt, variant: chat.variant, model, budget,
+      storyboard_approach: storyboardApproach });
     chat.jobId = job.id;
     pollGen(chat);
   } catch (e) { chat.state = 'error'; chat.error = e.message; }
@@ -864,6 +865,7 @@ function studio() {
   const verified = S.variant === 'verified';
   const composed = S.variant === 'composed';
   const suggestions = composed ? [
+    'Show planar vector addition for u=(2,1) and v=(1,2).',
     'Animate a secant becoming a tangent for f(x)=x^2 at x=1, then show 4 left Riemann rectangles on [0, 2] on the same axes.',
     'Show 6 midpoint Riemann rectangles for f(x)=-x^3 on [-1, 2].',
   ] : verified ? VERIFIED_SUGGESTIONS : SUGGESTIONS;
@@ -899,6 +901,10 @@ function studio() {
         ${info ? `<div class="banner" style="--c:${bannerC}">${led(bannerC, c.state === 'queued')}<div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0"><span style="font:600 13.5px/1.35 var(--sans)">${esc(info[0])}</span><span class="mono muted" style="font-size:12px;line-height:1.55;word-break:break-word;white-space:pre-wrap">${esc(info[1])}</span></div><button class="btn" style="height:30px;padding:0 12px;background:var(--panel)" data-act="${info[3]}">${info[2]}</button></div>` : ''}
         ${c.state === 'loading' ? '<div class="indet" style="max-width:240px"></div>' : ''}
         ${c.decision ? `<div role="status">${esc(c.decision.reason)}</div>${c.decision.facts ? `<details><summary>Checked scene plan</summary><pre>${esc(JSON.stringify(c.decision.ir ? { plan: c.decision.ir, facts: c.decision.facts } : c.decision.facts, null, 2))}</pre></details>` : '<button class="btn" data-act="revise-request">Edit request</button>'}` : ''}
+        ${c.decision?.ir?.family === 'vector_addition' ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${[['head_to_tail', 'Head to tail'], ['parallelogram', 'Parallelogram'], ['two_routes', 'Two routes']].map(([value, label]) =>
+            `<button class="btn" data-act="storyboard-approach" data-arg="${value}" aria-pressed="${c.decision.ir.approach === value}" ${genActive() || busyJob() ? 'disabled' : ''}>${label}</button>`).join('')}
+        </div>` : ''}
         ${c.recode ? `<div role="status">${c.recode.notes.length ? c.recode.notes.map(note => `<div>${esc(note)}</div>`).join('') : c.recode.method === 'fix' ? 'No recognized compatibility fix was needed. Review the scene or rewrite selected lines.' : 'Source checked. Review the scene before rendering.'}</div>` : ''}
         ${c.visualRules?.length ? `<div class="note">Applied visual rules · ${c.visualRules.map(rule =>
           `<span>${esc(rule.role.replaceAll('_', ' '))} ${rule.enabled ? `<button class="link" data-act="visual-disable-applied" data-arg="${esc(rule.id)}">Disable for future scenes</button>` : '(disabled for future scenes)'}</span>`).join(' ')}</div>` : ''}
@@ -1549,6 +1555,10 @@ const ACT = {
     setComposer(S.chat.prompt);
     S.variant = 'verified';
     send();
+  },
+  'storyboard-approach': value => {
+    if (S.chat?.decision?.ir?.family !== 'vector_addition' || genActive() || busyJob()) return;
+    restoreRequest(S.chat); send(value);
   },
   'revise-request': () => {
     restoreRequest(S.chat);

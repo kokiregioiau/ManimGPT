@@ -1,6 +1,7 @@
 """Bounded local frame inspection for the pinned Cairo renderer."""
 
 from itertools import combinations
+from fractions import Fraction
 from pathlib import Path
 from weakref import WeakKeyDictionary
 
@@ -9,7 +10,7 @@ if __package__:
 else:  # Loaded by the isolated Windows render worker.
     from frame_evidence import DarkTimeline, MIN_DARK_SECONDS
 
-AUDIT_VERSION = "visual-v2"
+AUDIT_VERSION = "visual-v3"
 MIN_PAINT_OPACITY = 0.20
 
 
@@ -127,8 +128,10 @@ class FrameReview:
                 points = mobject.get_all_points()
             if not len(points) or not np.isfinite(points).all():
                 return None
-            a, b = camera.points_to_pixel_coords(mobject, np.array([points.min(axis=0), points.max(axis=0)]))
-            return (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+            screen = camera.points_to_pixel_coords(mobject, points)
+            left, top = screen.min(axis=0)
+            right, bottom = screen.max(axis=0)
+            return left, top, right, bottom
 
         labels = [(name, mob) for name, mob in roles.items() if name.startswith("label_")]
         if not self.contract:
@@ -152,6 +155,13 @@ class FrameReview:
             label_values[name] = str(getattr(mob, "original_text", getattr(mob, "tex_string", "")))[:240]
             if left < -1 or top < -1 or right > width + 1 or bottom > height + 1:
                 add("clipping", (name,), "The label extends beyond the camera frame.")
+            region = self.contract.get("regions", {}).get(name)
+            if region and stable:
+                corners = camera.points_to_pixel_coords(mob, np.array([(*region[:2], 0), (*region[2:], 0)]))
+                min_x, min_y = corners.min(axis=0)
+                max_x, max_y = corners.max(axis=0)
+                if left < min_x or right > max_x or top < min_y or bottom > max_y:
+                    add("layout_region", (name,), "The label extends outside its storyboard region.")
             if stable and self.contract and (bottom - top) * 720 / height < 16:
                 add("small_text", (name,), "The settled label height is below 16 px at 720p.")
         if self.timeline.observe(frame, start, end, visible_label=bool(boxes)):
@@ -190,6 +200,21 @@ class FrameReview:
             for name in self.contract.get("absent", {}).get(step, ()):
                 if name in boxes or (not name.startswith("label_") and id(roles.get(name)) in active):
                     add("stale_object", (name,), "The previous step's object is still visible.")
+            grid = roles.get("grid")
+            endpoints = self.contract.get("endpoints", {})
+            if grid is not None:
+                for name in self.contract["required"].get(step, ()):
+                    mob, target = roles.get(name), endpoints.get(name)
+                    if target is None or id(mob) not in active:
+                        continue
+                    zero = target["kind"] == "point"
+                    actual = np.array([mob.get_center()] if zero else [mob.get_start(), mob.get_end()])
+                    coordinates = [target["end"]] if zero else [target["start"], target["end"]]
+                    expected = np.array([grid.c2p(*(float(Fraction(v)) for v in xy)) for xy in coordinates])
+                    seen = camera.points_to_pixel_coords(mob, actual)
+                    wanted = camera.points_to_pixel_coords(mob, expected)
+                    if np.max(np.abs(seen - wanted)) > max(2, height / 240):
+                        add("math_endpoint", (name,), "The rendered vector does not match its checked endpoints.")
         for role in self.contract.get("motion", {}).get(step, ()):
             mob = roles.get(role)
             if mob is None or not (id(mob) in active or any(id(m) in active for m in mob.submobjects)):
@@ -206,7 +231,8 @@ class FrameReview:
             self.comparison_frame = self.save_frame(frame, max(timestamp, self.comparison_at), step, 25)
         self.active_issues = active_issues
         self.checked_frames += num_frames
-        transition = step in {"shrink_secant_interval", "transform_grid", "flip_kernel"}
+        transition = step in {"shrink_secant_interval", "transform_grid", "flip_kernel"} or step in self.contract.get(
+            "transitions", ())
         elapsed = self.scene.last_t
         frame_time = 1 / camera.frame_rate
         marker = next((label for label, when in (("start", 0), ("middle", self.scene.duration / 2),
@@ -221,7 +247,8 @@ class FrameReview:
             for key, finding in findings:
                 if len(self.findings) < 100:
                     finding["labels"] = [label_values[name] for name in finding["objects"] if name in label_values]
-                    self.findings[key] = finding | {"frame": evidence}
+                    location = self.contract.get("source_map", {}).get("beats", {}).get(step)
+                    self.findings[key] = finding | ({"source": location} if location else {}) | {"frame": evidence}
         if stable:
             self.steps.add(step)
 

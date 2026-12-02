@@ -15,7 +15,7 @@ from manimgpt.config import ManimGPTError, load_config, write_json, write_text
 from manimgpt.evaluation.benchmark import run_directory, save_generation
 from manimgpt.hardware.monitor import MemoryPolicy, snapshot
 from manimgpt.manim.generator import CODE_SAMPLING_ARGS, generation_passed, reached_token_limit, scene_messages
-from manimgpt.manim import composed
+from manimgpt.manim import composed, vector_storyboard
 from manimgpt.manim.advanced import facts_from_spec, scene_spec, visual_contract
 from manimgpt.manim.knowledge import prompt_guidance, techniques_for
 from manimgpt.manim.render_check import render_issues
@@ -32,9 +32,9 @@ from manimgpt.models.registry import registry
 RENDER_QUALITIES = ("preview", "layout", "720p")
 
 
-def local_scene_plan(prompt: str, variant: str) -> dict | None:
+def local_scene_plan(prompt: str, variant: str, *, storyboard_approach=None) -> dict | None:
     if variant == "composed":
-        result, requires_model = composed.plan_request(prompt)
+        result, requires_model = composed.plan_request(prompt, storyboard_approach)
         return None if requires_model else result
     if variant not in {"improved", "verified"}:
         return None
@@ -44,7 +44,7 @@ def local_scene_plan(prompt: str, variant: str) -> dict | None:
 
 def generate_scene(project: Path, prompt: str, model_name: str | None = None, variant: str = "improved",
                    on_fragment=None, on_run=None, *, layout_hints=None, compile_verified=True,
-                   inference_settings=None, composed_planner="auto", budget="standard") -> dict:
+                   inference_settings=None, composed_planner="auto", budget="standard", storyboard_approach=None) -> dict:
     """Generate one scene, save the raw reply and extracted source, and statically check it (never executed)."""
     if budget not in GENERATION_BUDGETS:
         raise ManimGPTError("Choose the Standard or Long generation budget.")
@@ -53,7 +53,7 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         on_run(run)
     started = perf_counter()
     if variant == "composed":
-        result, requires_model = composed.plan_request(prompt)
+        result, requires_model = composed.plan_request(prompt, storyboard_approach)
         selected_model, reply, timing = None, "", {}
         if result["status"] == "verified" and (composed_planner == "always"
                                               or composed_planner == "auto" and requires_model):
@@ -67,9 +67,15 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
             write_text(run / "scene.raw.txt", reply)
         ir = result.get("ir")
         checks, digest = {}, None
+        storyboard = {}
         if ir is not None:
             path = run / "scene.py"
-            source = composed.emit_source(ir)
+            if ir.get("family") == vector_storyboard.FAMILY:
+                source, source_map = vector_storyboard.compile_source(ir)
+                storyboard = {"source_map": source_map}
+                write_json(run / "storyboard.json", {"plan": ir, "source_map": source_map})
+            else:
+                source = composed.emit_source(ir)
             checks = inspect_source(source, path.name) | {"source_file": str(path)}
             if not generation_passed(checks, False):
                 raise ManimGPTError("The Composed emitter produced invalid source.")
@@ -79,7 +85,7 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
                 "manim_ir": ir, "checks": checks, "source_sha256": digest, "inference": timing,
                 "review_required": ir is not None, "passed": ir is not None,
                 "token_limit_reached": bool(timing and reached_token_limit(timing)),
-                "wall_seconds": perf_counter() - started}
+                "wall_seconds": perf_counter() - started, **storyboard}
         write_json(run / "generation.json", data)
         return data | {"run": str(run), "reply": reply}
     techniques = techniques_for(prompt) if variant != "baseline" else []

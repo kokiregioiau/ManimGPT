@@ -18,6 +18,12 @@ from manimgpt.hardware.windows_job import limited_job
 from manimgpt.manim.latex import LatexBroker
 
 
+HOSTED_RENDER_ENV = frozenset({
+    "APPDATA", "COMSPEC", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT",
+    "PROGRAMDATA", "PROGRAMFILES", "SYSTEMDRIVE", "SYSTEMROOT", "USERPROFILE", "WINDIR",
+})
+
+
 @dataclass(frozen=True)
 class RenderSettings:
     pixel_width: int
@@ -61,7 +67,10 @@ def render_sources(fixtures: list[dict], group: str, manim_version: str, run: Pa
         worker = Path(__file__).with_name("_render_child.py")
         # Use the base interpreter to avoid the Windows venv launcher creating a second process.
         args = [str(Path(sys.base_prefix) / "python.exe"), "-I", str(worker), sysconfig.get_path("purelib")]
-        env = os.environ | {name: "1" for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")}
+        env = dict(os.environ)
+        if env.get("GITHUB_ACTIONS") == "true":
+            env = {name: value for name, value in env.items() if name.upper() in HOSTED_RENDER_ENV}
+        env.update({name: "1" for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")})
         env.update(TEMP=str(temp), TMP=str(temp))
         with Path(report["stdout"]).open("wb") as stdout, Path(report["stderr"]).open("wb") as stderr:
             process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr, env=env, cwd=temp,

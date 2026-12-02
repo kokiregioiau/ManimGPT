@@ -19,7 +19,17 @@ on:
         description: Generation budget
         type: choice
         options: [long, standard]
-        default: long
+        default: standard
+      generation_mode:
+        description: Python draft or checked storyboard (generate only)
+        type: choice
+        options: [python, storyboard]
+        default: python
+      storyboard_approach:
+        description: Optional presentation override for two vectors
+        type: choice
+        options: [auto, head_to_tail, parallelogram, two_routes]
+        default: auto
       prompt:
         description: Public scene prompt (generate only)
         type: string
@@ -90,6 +100,8 @@ jobs:
         if: inputs.task == 'generate'
         env:
           MANIM_PROMPT: ${{ inputs.prompt }}
+          MANIM_GENERATION_MODE: ${{ inputs.generation_mode || 'python' }}
+          MANIM_APPROACH: ${{ inputs.storyboard_approach || 'auto' }}
         run: uv run --no-sync python scripts/hosted_manim.py generate --model $env:MANIM_MODEL --budget $env:MANIM_BUDGET
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && inputs.task == 'generate'
