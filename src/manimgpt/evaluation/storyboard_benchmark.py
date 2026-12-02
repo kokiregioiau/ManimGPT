@@ -14,10 +14,13 @@ from manimgpt.config import ManimGPTError, load_config, write_json
 from manimgpt.evaluation.benchmark import run_directory
 from manimgpt.evaluation.suite import read_suite
 from manimgpt.hardware.monitor import MemoryPolicy
+from manimgpt.manim import composed, vector_storyboard
 from manimgpt.manim.generator import CODE_SAMPLING_ARGS
+from manimgpt.manim.storyboard_repair import repair_vector_preview
+from manimgpt.manim.syntax_check import inspect_source
 from manimgpt.models.loader import Settings, load_backend
 from manimgpt.models.registry import registry
-from manimgpt.studio import generate_scene
+from manimgpt.studio import generate_scene, render_approved
 
 
 BENCHMARK_SUITE = "hosted-storyboard-v1.json"
@@ -142,3 +145,175 @@ def generate_trials(project: Path, family: str, name: str, budget: str = "standa
     report["counts"] = dict(Counter(row["status"] for row in report["rows"]))
     write_json(output / "draft-report.json", report)
     return output, report
+
+
+def _checked_batch(project, incoming, family, source_run):
+    suite, digest = read_suite(project / "benchmarks" / BENCHMARK_SUITE)
+    cases = {case["id"]: case for case in suite["cases"] if case["family"] == family}
+    reports = list(incoming.rglob("draft-report.json"))
+    if len(reports) != 1 or not cases:
+        raise ManimGPTError("Download exactly one benchmark shard into this directory.")
+    report = json.loads(reports[0].read_bytes())
+    manifest = report["manifest"]
+    if (manifest["schema"] != 1 or manifest["suite_sha256"] != digest or manifest["family"] != family
+            or manifest.get("github_run_id") != source_run or manifest["model"]["name"] != "coder-3b"):
+        raise ManimGPTError("The draft shard does not match the suite, requested run, family, or model.")
+    rows = report["rows"]
+    expected = {f"{case}/{condition}" for case in cases for condition in CONDITIONS}
+    if len(rows) != len(expected) or {_case_id(row) for row in rows} != expected:
+        raise ManimGPTError("The draft shard is missing cases or contains duplicate case records.")
+    return reports[0].parent, cases, report
+
+
+def _read_draft(folder, row):
+    root = folder / "drafts" / row["id"] / row["condition"]
+    files = row["files"]
+    if not {"generation.json", "scene.py"}.issubset(files) or not set(files).issubset(DRAFT_FILES):
+        raise ManimGPTError("The render candidate has missing or unexpected files.")
+    for name, digest in files.items():
+        path = root / name
+        if not path.is_file() or sha256(path.read_bytes()).hexdigest() != digest:
+            raise ManimGPTError(f"Draft artifact checksum mismatch for {name}.")
+    source = (root / "scene.py").read_text(encoding="utf-8")
+    source_hash = sha256(source.encode()).hexdigest()
+    if source_hash != row["source_sha256"]:
+        raise ManimGPTError("Draft source does not match its recorded approval hash.")
+    return root, source, source_hash, json.loads((root / "generation.json").read_bytes())
+
+
+def _checked_source(case, source, generation):
+    """Require a plan compatible with the original request and byte-for-byte emission."""
+    original, _ = composed.plan_request(case["prompt"])
+    if original["status"] != "verified" or "source" in case:
+        raise ManimGPTError("This request is outside the checked storyboard coverage.")
+    proposed = generation["manim_ir"]
+    canonical, facts = composed.validate(proposed)
+    permitted = original["ir"]
+    if canonical.get("family") == vector_storyboard.FAMILY and not original.get("approach_locked"):
+        if permitted.get("family") != vector_storyboard.FAMILY:
+            raise ManimGPTError("The submitted storyboard does not match the requested family.")
+        u, v = (vector_storyboard.point(permitted["operands"][name]) for name in ("u", "v"))
+        permitted = vector_storyboard.build(u, v, canonical["approach"], version=canonical["version"])
+    if canonical != permitted or source != composed.emit_source(canonical):
+        raise ManimGPTError("This source was not emitted by the checked compiler for the original request.")
+    return facts
+
+
+def _oracle_result(case, facts):
+    oracle = case["oracle"]
+    if case["family"] == "geometry":
+        return "sum" in oracle and facts.get("sum") == oracle["sum"]
+    values = {}
+    for name in ("secant_limit", "riemann_sum"):
+        values.update(facts.get(name, {}))
+    expected = {key: oracle[key] for key in ("point", "slope", "sum", "integral") if key in oracle}
+    return bool(expected) and all(values.get(key) == value for key, value in expected.items())
+
+
+def _describe_video(project, result, seconds, math_ok):
+    run = Path(result["run"])
+    audit = result["visual_review"]
+    report = json.loads((run / "report.json").read_bytes())
+    worker = report["worker"]
+    video = result["render"].get("video")
+    serious = [issue["kind"] for issue in audit["issues"] if issue["severity"] == "high"]
+    return {"status": "rendered" if result["passed"] else "render_failed",
+            "error": result.get("error"), "render_seconds": seconds,
+            "worker_seconds": worker.get("seconds"), "latex": worker.get("latex"),
+            "peak_render_bytes": worker.get("memory", {}).get("peak_backend_working_set_bytes"),
+            "run": run.relative_to(project).as_posix(),
+            "video": Path(video).relative_to(project).as_posix() if video else None,
+            "video_sha256": report.get("video_sha256"), "audit": audit["status"], "coverage": audit["coverage"],
+            "serious_defects": serious, "math_correct": (math_ok and not any(name in {"math_label", "math_endpoint"}
+                                                                              for name in serious)
+                                                       if math_ok is not None and result["passed"] else None)}
+
+
+def _render_row(project, folder, case, row, approvals):
+    condition = row["condition"]
+    root, source, digest, generation = _read_draft(folder, row)
+    checks = inspect_source(source)
+    if condition == "storyboard":
+        facts = _checked_source(case, source, generation)
+        math_ok = _oracle_result(case, facts)
+        scene_class, = checks["scene_classes"]
+        # Do not run artifact-supplied render directives. Recreate trusted metadata
+        # for the validated compiler output and leave unrelated Python unapproved.
+        stage = run_directory(project, "generate")
+        shutil.copyfile(root / "scene.py", stage / "scene.py")
+        write_json(stage / "generation.json", {"variant": "composed", "prompt": case["prompt"],
+                   "source_sha256": digest, "manim_ir": generation["manim_ir"],
+                   "decision": {"ir": generation["manim_ir"], "facts": facts, "status": "verified"}})
+    else:
+        approval = approvals.get(_case_id(row))
+        if approval is None:
+            return {"status": "needs_source_review"}, None, None
+        if approval["sha256"] != digest or approval["scene"] not in checks["scene_classes"]:
+            raise ManimGPTError("The independently supplied approval does not match this scene and hash.")
+        math_ok, scene_class = None, approval["scene"]
+        stage = run_directory(project, "generate")
+        shutil.copyfile(root / "scene.py", stage / "scene.py")
+        write_json(stage / "generation.json", {"variant": "improved", "prompt": case["prompt"],
+                   "source_sha256": digest, "token_limit_reached": generation.get("token_limit_reached", False)})
+    started = perf_counter()
+    result = render_approved(project, stage, digest, scene_class, quality="layout", reuse_checked=False)
+    metrics = _describe_video(project, result, perf_counter() - started, math_ok)
+    return metrics, result, stage
+
+
+def _repair_row(project, metrics, result, stage):
+    if result is None or not result["passed"]:
+        return metrics | {"repair": "not_attempted"}
+    started = perf_counter()
+    evidence = repair_vector_preview(project, stage, result)
+    if evidence is None:
+        return metrics | {"repair": "no_supported_finding"}
+    run = Path(evidence["after"]["run"])
+    report = json.loads((run / "report.json").read_bytes())
+    case = report["worker"]["cases"][0]
+    revised = {**result, "passed": case["status"] == "passed" and not report["worker"]["error"],
+               "run": str(run), "render": case, "visual_review": report["visual_review"],
+               "error": report["worker"]["error"] or case.get("error")}
+    repaired = _describe_video(project, revised, perf_counter() - started, metrics["math_correct"])
+    chosen = repaired if evidence["status"] == "verified" else metrics
+    return chosen | {"repair": evidence["status"], "repair_run": repaired["run"],
+                     "render_seconds": metrics["render_seconds"] + repaired["render_seconds"],
+                     "peak_render_bytes": max(metrics["peak_render_bytes"] or 0, repaired["peak_render_bytes"] or 0)}
+
+
+def render_trials(project: Path, incoming: Path, family: str, source_run: str, approvals: dict) -> dict:
+    project = project.resolve()
+    folder, cases, generation = _checked_batch(project, incoming, family, source_run)
+    if not isinstance(approvals, dict) or not set(approvals).issubset(
+            {_case_id(row) for row in generation["rows"] if row["condition"] != "storyboard" and row["status"] == "draft"}):
+        raise ManimGPTError("The approval list must name only pending model-written scenes in this shard.")
+    if any(not isinstance(entry, dict) or set(entry) != {"sha256", "scene"} for entry in approvals.values()):
+        raise ManimGPTError("Each source approval needs a sha256 and scene class.")
+    output = run_directory(project, "paired-results")
+    report = {"manifest": generation["manifest"], "render_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "planned": {condition: len(cases) for condition in COMPARISON_CONDITIONS},
+              "rows": [], "review_basis": "layout preview and compiler evidence; human scores reported separately"}
+    started = perf_counter()
+    for row in generation["rows"]:
+        metrics, result, stage = {"status": row["status"]}, None, None
+        if row["status"] == "draft":
+            try:
+                metrics, result, stage = _render_row(project, folder, cases[row["id"]], row, approvals)
+            except (ManimGPTError, OSError, ValueError, TypeError, KeyError) as exc:
+                metrics = {"status": "render_error", "error": str(exc)}
+        draft_metrics = {key: row.get(key) for key in (
+            "id", "family", "condition", "input_tokens", "output_tokens", "elapsed_seconds",
+            "peak_inference_bytes", "source_sha256")}
+        report["rows"].append(draft_metrics | metrics | {"first_pass": metrics["status"] == "rendered"})
+        if row["condition"] == "storyboard":
+            try:
+                revised = _repair_row(project, metrics, result, stage)
+            except (ManimGPTError, OSError, ValueError, TypeError, KeyError) as exc:
+                revised = metrics | {"repair": "repair_error", "repair_error": str(exc)}
+            report["rows"].append(draft_metrics | revised | {"condition": "storyboard-repair",
+                                                            "first_pass": metrics["status"] == "rendered"})
+        write_json(output / "comparison.json", report)
+        print(f"{_case_id(row)}: {metrics['status']}", flush=True)
+    report["render_seconds"] = perf_counter() - started
+    write_json(output / "comparison.json", report)
+    return report

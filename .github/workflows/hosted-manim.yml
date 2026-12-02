@@ -8,7 +8,7 @@ on:
       task:
         description: Task to run
         type: choice
-        options: [compare, generate, render, smoke, storyboard-controls, paired-drafts]
+        options: [compare, generate, render, smoke, storyboard-controls, paired-drafts, paired-render]
         default: generate
       model:
         description: 3B model for generation (compare uses all three)
@@ -34,7 +34,7 @@ on:
         description: Public scene prompt (generate only)
         type: string
       generation_run:
-        description: Generate workflow run ID (render only)
+        description: Source workflow run ID (render or paired-render)
         type: string
       scene:
         description: Reviewed Python class name (render only)
@@ -56,6 +56,9 @@ on:
         type: choice
         options: [all, geometry, algebra, calculus, code-repair]
         default: all
+      batch_approvals:
+        description: JSON map from case/condition to approved sha256 and scene (paired-render)
+        type: string
 
 permissions:
   contents: read
@@ -144,7 +147,7 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'hosted-benchmark'))
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.task == 'paired-render' && 70 || 20 }}
     permissions:
       actions: read
       contents: read
@@ -167,6 +170,18 @@ jobs:
               throw 'Supply a numeric run ID, a scene class and the reviewed SHA-256.'
           }
           gh run download $env:GENERATION_RUN --repo $env:GITHUB_REPOSITORY --name manim-draft --dir hosted-draft
+      - name: Get the paired draft shard
+        if: inputs.task == 'paired-render'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GENERATION_RUN: ${{ inputs.generation_run }}
+          MANIM_FAMILY: ${{ inputs.benchmark_family }}
+        run: |
+          if ($env:GENERATION_RUN -cnotmatch '^[0-9]+$' -or
+              $env:MANIM_FAMILY -cnotmatch '^(geometry|algebra|calculus|code-repair)$') {
+              throw 'Supply a draft run ID and one specific benchmark family.'
+          }
+          gh run download $env:GENERATION_RUN --repo $env:GITHUB_REPOSITORY --name "paired-drafts-$env:MANIM_FAMILY" --dir paired-input
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: '0.11.6'
@@ -181,6 +196,7 @@ jobs:
       - name: Preflight LaTeX and SVG conversion
         run: uv run --no-sync python scripts/hosted_manim.py tex-preflight
       - name: Render and decode MP4
+        if: inputs.task != 'paired-render'
         env:
           MANIM_SCENE: ${{ inputs.scene }}
           MANIM_SHA256: ${{ inputs.source_sha256 }}
@@ -188,6 +204,13 @@ jobs:
           MANIM_STAGE: ${{ inputs.task == 'render' && 'render' || inputs.task == 'storyboard-controls' && 'storyboard-controls' || 'smoke' }}
           MANIM_REPAIR_LAYOUT: ${{ inputs.repair_layout }}
         run: uv run --no-sync python scripts/hosted_manim.py $env:MANIM_STAGE --quality $env:MANIM_QUALITY
+      - name: Render approved paired trials and measure repairs
+        if: inputs.task == 'paired-render'
+        env:
+          GENERATION_RUN: ${{ inputs.generation_run }}
+          MANIM_FAMILY: ${{ inputs.benchmark_family }}
+          MANIM_BATCH_APPROVALS: ${{ inputs.batch_approvals }}
+        run: uv run --no-sync python scripts/hosted_manim.py paired-render --family $env:MANIM_FAMILY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -196,6 +219,7 @@ jobs:
             runs/render-*/
             runs/hosted-render-result.json
             runs/storyboard-controls.json
+            runs/paired-results-*/
           retention-days: 7
       - name: Upload a verified revised draft when available
         if: inputs.repair_layout

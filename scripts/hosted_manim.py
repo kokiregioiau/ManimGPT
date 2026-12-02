@@ -1,6 +1,7 @@
 """Run bounded ManimGPT tasks on a GitHub-hosted Windows runner."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -200,7 +201,7 @@ def render(smoke: bool, quality: str) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "tex-preflight",
-                                         "smoke", "render", "storyboard-controls", "paired-drafts"))
+                                         "smoke", "render", "storyboard-controls", "paired-drafts", "paired-render"))
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
     parser.add_argument("--budget", choices=GENERATION_BUDGETS, default="long")
     parser.add_argument("--quality", choices=("preview", "layout", "720p"), default="720p")
@@ -224,6 +225,12 @@ def main() -> int:
             summary(f"Paired {args.family} drafts in {run.name}. {report['counts']}")
             if report.get("infrastructure_error"):
                 raise ManimGPTError(report["infrastructure_error"])
+        elif args.task == "paired-render":
+            from manimgpt.evaluation.storyboard_benchmark import render_trials
+
+            report = render_trials(PROJECT, PROJECT / "paired-input", args.family, os.environ["GENERATION_RUN"],
+                                   json.loads(os.environ.get("MANIM_BATCH_APPROVALS") or "{}"))
+            summary(f"Recorded {len(report['rows'])} outcomes across all four conditions for {args.family}.")
         elif args.task == "storyboard-controls":
             from manimgpt.evaluation.storyboard_controls import run_storyboard_controls
 
