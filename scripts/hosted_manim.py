@@ -10,11 +10,14 @@ from hashlib import sha256
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
+from time import perf_counter
+from xml.etree import ElementTree
 
 from fetch import fetch_backend
 from manimgpt.config import ManimGPTError, load_config, write_json
 from manimgpt.evaluation.benchmark import benchmark
 from manimgpt.hardware.monitor import MIB, MemoryPolicy
+from manimgpt.manim.latex import _compile, validate_formula
 from manimgpt.models.loader import GENERATION_BUDGETS, Settings
 from manimgpt.models.registry import registry
 from manimgpt.studio import generate_scene, render_approved
@@ -126,6 +129,22 @@ def generate(name: str, budget: str) -> int:
     return 0
 
 
+def tex_preflight() -> None:
+    tools = {name: shutil.which(name) for name in ("latex", "dvisvgm")}
+    for name, executable in tools.items():
+        if executable is None:
+            raise ManimGPTError(f"LaTeX preflight could not find {name}.")
+    expression = r"\begin{aligned} A &= \begin{pmatrix}1&\frac{1}{2}\\0&1\end{pmatrix}\end{aligned}"
+    validate_formula(expression, "align*")
+    started = perf_counter()
+    with TemporaryDirectory(prefix="manimgpt-tex-check-") as directory:
+        svg = _compile(expression, "align*", directory, tools["latex"], tools["dvisvgm"], 30)
+    document = ElementTree.fromstring(svg)
+    if not any(element.tag.rsplit("}", 1)[-1] == "path" for element in document.iter()):
+        raise ManimGPTError("LaTeX preflight found no glyphs in the converted SVG.")
+    summary(f"LaTeX preflight passed with a fraction and nested matrix ({perf_counter() - started:.2f} s).")
+
+
 def render(smoke: bool, quality: str) -> int:
     import av
 
@@ -153,10 +172,10 @@ def render(smoke: bool, quality: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "smoke", "render"))
+    parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "tex-preflight", "smoke", "render"))
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
     parser.add_argument("--budget", choices=GENERATION_BUDGETS, default="long")
-    parser.add_argument("--quality", choices=("preview", "720p"), default="720p")
+    parser.add_argument("--quality", choices=("preview", "layout", "720p"), default="720p")
     args = parser.parse_args()
     try:
         if args.task == "model-cache":
@@ -167,9 +186,11 @@ def main() -> int:
             return compare(args.model, args.budget)
         elif args.task == "generate":
             return generate(args.model, args.budget)
+        elif args.task == "tex-preflight":
+            tex_preflight()
         else:
             return render(args.task == "smoke", args.quality)
-    except (ManimGPTError, OSError, subprocess.CalledProcessError) as exc:
+    except (ManimGPTError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Hosted ManimGPT: {exc}", file=sys.stderr)
         return 1
     return 0

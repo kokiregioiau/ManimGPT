@@ -8,7 +8,7 @@ on:
       task:
         description: Task to run
         type: choice
-        options: [compare, generate, render]
+        options: [compare, generate, render, smoke]
         default: generate
       model:
         description: 3B model for generation (compare uses all three)
@@ -35,11 +35,15 @@ on:
       quality:
         description: Video quality
         type: choice
-        options: [720p, preview]
+        options: [720p, layout, preview]
         default: 720p
 
 permissions:
   contents: read
+
+concurrency:
+  group: hosted-manim-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GIT_LFS_SKIP_SMUDGE: '1'
@@ -48,7 +52,7 @@ env:
 jobs:
   inference:
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.task != 'render') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.task == 'compare' || inputs.task == 'generate')) ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'hosted-benchmark'))
@@ -134,8 +138,15 @@ jobs:
         with:
           version: '0.11.6'
       - run: uv sync --locked --python 3.14 --extra manim
+      - name: Restore pinned LaTeX distribution files
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/ManimGPT-tex-cache
+          key: manimgpt-tex-windows-2025-${{ runner.arch }}-${{ hashFiles('configs/hosted-tex.json') }}
       - name: Install the LaTeX toolchain
         run: ./scripts/setup_hosted_tex.ps1
+      - name: Preflight LaTeX and SVG conversion
+        run: uv run --no-sync python scripts/hosted_manim.py tex-preflight
       - name: Render and decode MP4
         env:
           MANIM_SCENE: ${{ inputs.scene }}
