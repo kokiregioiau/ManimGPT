@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from manimgpt.config import ManimGPTError, write_json
+from manimgpt.manim.frame_evidence import MotionTimeline
+from manimgpt.manim.storyboard_repair import revision_evidence
 from manimgpt.manim.visual_audit import line_crosses
 from manimgpt.manim.vision_critic import _normalize_issues
 from manimgpt.manim.visual_workflow import (_caption_swap, confirm_repair, finalize_render, learned_layout, prepare_repair,
@@ -37,6 +39,70 @@ def saved_render(project, run, generation, findings=(), *, quality="720p", cover
 
 
 class VisualWorkflowTests(unittest.TestCase):
+    def test_repeated_frames_are_only_frozen_during_expected_motion(self):
+        class Pixels:
+            shape = (4, 4)
+
+            def __getitem__(self, key):
+                return self
+
+            def tobytes(self):
+                return b"identical pixels"
+
+        frames = MotionTimeline()
+        pixels = Pixels()
+        frames.observe(pixels, 0.0, 1.0)
+        frames.observe(pixels, 1.0, 1.3, "first_route")
+        frames.observe(pixels, 1.3, 1.7, "first_route")
+        evidence = frames.observe(pixels, 1.7, 3.0)
+        self.assertEqual(evidence, {"step": "first_route", "start_s": 1.0, "end_s": 1.7})
+        self.assertEqual(frames.result(), [evidence])
+
+    def test_vector_memory_binds_compiler_and_both_evidence_frames(self):
+        prompt = "Show planar vector addition for u=(2,1) and v=(1,2)."
+        issue = {"id": "equation-clipping", "kind": "clipping", "severity": "high", "step": "sum",
+                 "settled": True, "objects": ["label_equation"], "frame": 0, "timestamp_s": 2.4}
+        with TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            initial = generate_scene(project, prompt, variant="composed", composed_planner="never",
+                                     layout_hints={"equation": "right_margin"})
+            before, old_clip = saved_render(project, "render-before", initial, [issue], quality="layout")
+            old_frame = old_clip.with_suffix(".png")
+            old_frame.write_bytes(b"before frame")
+            frame = {"timestamp_s": 2.4, "step": "sum", "path": str(old_frame)}
+            before["visual_review"]["frames"] = [frame]
+            write_json(old_clip.parent / "report.json", before)
+
+            name = prepare_repair(project, "render-before", issue["id"])["generation"]
+            draft = project / "runs" / name
+            generation = json.loads((draft / "generation.json").read_bytes()) | {"run": str(draft)}
+            after, new_clip = saved_render(project, "render-after", generation, quality="layout")
+            new_frame = new_clip.with_suffix(".png")
+            new_frame.write_bytes(b"after frame")
+            after["visual_review"].update(frames=[frame | {"path": str(new_frame)}], comparison_frame=0)
+            write_json(new_clip.parent / "report.json", after)
+            proof = revision_evidence(project, old_clip.parent, before, new_clip.parent, after)
+            self.assertEqual(proof["status"], "verified")
+            write_json(new_clip.parent / "storyboard-repair.json", proof)
+            self.assertEqual(learned_layout(project, "vector_addition"), ({}, []))
+
+            rule = confirm_repair(project, "render-after")
+            self.assertEqual(rule["evidence"]["before"]["frame_sha256"], sha256(b"before frame").hexdigest())
+            suggested = generate_scene(project, prompt, variant="composed", composed_planner="never")
+            self.assertEqual(suggested["visual_rules"], [rule])
+            self.assertEqual(suggested["manim_ir"]["invariants"], initial["manim_ir"]["invariants"])
+            self.assertEqual(suggested["manim_ir"]["layout"]["equation"], "right")
+            explicit = generate_scene(project, prompt, variant="composed", composed_planner="never",
+                                      layout_hints={"equation": "upper_right"})
+            self.assertEqual(explicit["manim_ir"]["layout"]["equation"], "upper_right")
+            self.assertEqual(explicit["visual_rules"], [])
+
+            set_rule_enabled(project, rule["id"], False)
+            self.assertEqual(learned_layout(project, "vector_addition"), ({}, []))
+            new_frame.write_bytes(b"frame changed after verification")
+            with self.assertRaisesRegex(ManimGPTError, "must resolve"):
+                confirm_repair(project, "render-after")
+
     def test_archived_black_opening_claim_is_bound_to_sampled_frame_and_measured_duration(self):
         frames = [{"index": 1, "timestamp_s": 0.0}]
         local = {"timeline": {"complete": True, "near_black": [{"start_s": 0, "end_s": 0.167, "duration_s": 0.167}]}}

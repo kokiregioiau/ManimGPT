@@ -37,22 +37,32 @@ def run_storyboard_controls(project: Path) -> dict:
     if original.count(expected) != 1:
         raise ManimGPTError("Update the authored endpoint control for the current emitter.")
     wrong = original.replace(expected, expected.replace("3.0, 3.0", "3.0, 2.0"))
-    run = run_directory(project, "render")
-    write_text(run / "incorrect-endpoint.py", wrong)
-    fixture = {"id": "wrong-endpoint", "source": wrong, "scene_class": "VectorAdditionScene",
-               "expected_error": None, "audit": composed.visual_contract(clean["manim_ir"])}
+    moving = "self.play(TransformFromCopy(v, v_copy), run_time=0.9)"
+    if original.count(moving) != 1:
+        raise ManimGPTError("Update the authored motion control for the current emitter.")
+    frozen = original.replace(moving, "self.add(v_copy)\n        self.play(Animation(v_copy), run_time=0.9)")
+    contract = composed.visual_contract(clean["manim_ir"])
     settings = RenderSettings(**(load_config(project, "render") | {"pixel_width": 640, "pixel_height": 360}))
-    with heavy_work_lock(project, "storyboard endpoint control"):
-        worker = render_sources([fixture], fixture["id"], load_config(project, "inference")["manim_version"],
-                                run, settings, MemoryPolicy(**load_config(project, "memory")))
-    wrong_case = worker["cases"][0]
-    caught = wrong_case["status"] == "passed" and any(
-        issue["kind"] == "math_endpoint" and issue["objects"] == ["result"]
-        for issue in wrong_case.get("visual_review", {}).get("issues", ()))
-    write_json(run / "report.json", worker)
-    result = {"passed": bool(clean_ok and repair and repair["status"] == "verified" and caught),
+    manim = load_config(project, "inference")["manim_version"]
+    policy = MemoryPolicy(**load_config(project, "memory"))
+    controls = {}
+    for name, source, kind, role in (("wrong_math_rendered", wrong, "math_endpoint", "result"),
+                                     ("frozen_motion_rendered", frozen, "frozen_motion", "v_copy")):
+        run = run_directory(project, "render")
+        write_text(run / f"{name}.py", source)
+        fixture = {"id": name, "source": source, "scene_class": "VectorAdditionScene",
+                   "expected_error": None, "audit": contract}
+        with heavy_work_lock(project, f"storyboard {name} control"):
+            worker = render_sources([fixture], name, manim, run, settings, policy)
+        case = worker["cases"][0]
+        evidence = next((issue for issue in case.get("visual_review", {}).get("issues", ())
+                         if issue["kind"] == kind and role in issue["objects"] and issue.get("frame") is not None), None)
+        controls[name] = {"detected": case["status"] == "passed" and evidence is not None,
+                          "finding": evidence, "run": str(run)}
+        write_json(run / "report.json", worker)
+    result = {"passed": bool(clean_ok and repair and repair["status"] == "verified"
+                             and all(control["detected"] for control in controls.values())),
               "clean_intentional_hold": {"passed": clean_ok, "run": clean_result["run"]},
-              "equation_clipping_repair": repair,
-              "wrong_math_rendered": {"detected": caught, "run": str(run)}}
+              "equation_clipping_repair": repair, **controls}
     write_json(project / "runs" / "storyboard-controls.json", result)
     return result

@@ -3,6 +3,45 @@
 from pathlib import Path
 
 MIN_DARK_SECONDS = 1.0
+MIN_FROZEN_SECONDS = 0.5
+
+
+class MotionTimeline:
+    """Track repeated pixels only during transitions expected to show motion."""
+
+    def __init__(self):
+        self.spans = []
+        self.previous = None
+        self.started = None
+        self.step = None
+        self.end = 0.0
+
+    def _close(self):
+        span = None
+        if self.started is not None and self.end - self.started >= MIN_FROZEN_SECONDS - 1e-7:
+            span = {"step": self.step, "start_s": round(self.started, 4), "end_s": round(self.end, 4)}
+            if len(self.spans) < 100:
+                self.spans.append(span)
+        self.started = None
+        return span
+
+    def observe(self, pixels, start, end, step=None):
+        if step is None:
+            span = self._close()
+            self.previous = self.step = None
+            return span
+        dy, dx = max(1, pixels.shape[0] // 90), max(1, pixels.shape[1] // 160)
+        signature = pixels[::dy, ::dx].tobytes()
+        span = None
+        if self.step != step or self.previous != signature:
+            span = self._close()
+            self.started = start
+        self.previous, self.step, self.end = signature, step, end
+        return span
+
+    def result(self):
+        self._close()
+        return list(self.spans)
 
 
 class DarkTimeline:

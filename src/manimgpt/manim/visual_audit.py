@@ -6,11 +6,11 @@ from pathlib import Path
 from weakref import WeakKeyDictionary
 
 if __package__:
-    from .frame_evidence import DarkTimeline, MIN_DARK_SECONDS
+    from .frame_evidence import DarkTimeline, MIN_DARK_SECONDS, MotionTimeline
 else:  # Loaded by the isolated Windows render worker.
-    from frame_evidence import DarkTimeline, MIN_DARK_SECONDS
+    from frame_evidence import DarkTimeline, MIN_DARK_SECONDS, MotionTimeline
 
-AUDIT_VERSION = "visual-v4"
+AUDIT_VERSION = "visual-v5"
 MIN_PAINT_OPACITY = 0.20
 
 
@@ -57,6 +57,9 @@ class FrameReview:
         self.checked_frames = 0
         self.error = None
         self.timeline = DarkTimeline()
+        self.motion_timeline = MotionTimeline()
+        self.previous_motion_frame = None
+        self.frozen_evidence = {}
         self.dark_frames = {}
         self.label_ids = WeakKeyDictionary()
         self.next_label_id = 1
@@ -176,6 +179,15 @@ class FrameReview:
             dark_start = round(self.timeline.start, 4)
             if dark_start not in self.dark_frames:
                 self.dark_frames[dark_start] = self.save_frame(frame, timestamp, step, 24)
+        expected_motion = self.contract.get("motion", {}).get(step)
+        if expected_motion or self.motion_timeline.step:
+            watching = bool(expected_motion) and not stable
+            span = self.motion_timeline.observe(frame, start, end, step if watching else None)
+            if span and self.previous_motion_frame is not None:
+                pixels, last_s, last_step = self.previous_motion_frame
+                key = (span["step"], span["start_s"])
+                self.frozen_evidence[key] = self.save_frame(pixels, last_s, last_step, 24)
+            self.previous_motion_frame = (frame.copy(), timestamp, step) if watching else None
         for (first, a), (second, b) in combinations(boxes.items(), 2):
             area = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
             smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
@@ -294,6 +306,20 @@ class FrameReview:
                                    "objects": [role], "step": step, "timestamp_s": (measurement or {}).get("start_s", 0),
                                    "settled": False, "detail": "The expected object movement was not measured."})
         timeline["motion"] = motion
+        timeline["frozen_motion"] = self.motion_timeline.result()
+        for span in timeline["frozen_motion"]:
+            key = (span["step"], span["start_s"])
+            if key not in self.frozen_evidence and self.previous_motion_frame is not None:
+                pixels, timestamp, step = self.previous_motion_frame
+                if step == span["step"] and span["start_s"] <= timestamp <= span["end_s"]:
+                    self.frozen_evidence[key] = self.save_frame(pixels, timestamp, step, 24)
+            location = self.contract.get("source_map", {}).get("beats", {}).get(span["step"])
+            issues.append({"id": f"frozen_motion-{span['step']}-{span['start_s']}", "kind": "frozen_motion",
+                           "severity": "high", "objects": self.contract.get("motion", {}).get(span["step"], []),
+                           "step": span["step"], "settled": False, "timestamp_s": span["start_s"],
+                           "frame": self.frozen_evidence.get(key), "intervals": [span],
+                           **({"source": location} if location else {}),
+                           "detail": "Frames stayed unchanged during a transition that expects movement."})
         status = "findings" if issues else "passed" if complete else "partial"
         return {"status": status, "coverage": "checked" if complete else "partial",
                 "checked_frames": self.checked_frames, "frames": self.frames,

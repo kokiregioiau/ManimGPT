@@ -33,3 +33,21 @@ The vector planner asks Q4 for a grammar-constrained presentation choice and kee
 The frozen [Hosted Storyboard v1 suite](../benchmarks/hosted-storyboard-v1.json) contains 24 new prompts, with six each in geometry, algebra, calculus, and code repair. Its checksum covers the prompts, repair source, and answer keys. The math oracles are for evaluation and should stay out of inference prompts. The four conditions are the existing Python draft, grounded Python draft, checked storyboard, and the same checked storyboard with one measured repair. For a fair repair comparison, reuse the identical initial storyboard in the last two conditions.
 
 Report exact counts out of the full planned set for each condition. Report supported-only compiled results separately. Keep abstentions, timeouts, invalid drafts, and artifacts waiting for source approval visible. Grade math, visual quality, and teaching clarity separately. For a review sample, shuffle variants and hide their identities and critic scores. Record reviewer decisions against exact video digests. Reviewers should watch the full clip before scoring clarity or pacing. Preserve model and setup measurements even when a scene is rejected, since that work still consumes runner time.
+
+### Reproduce the paired run
+
+1. In **Hosted ManimGPT**, dispatch **paired-drafts**, **benchmark_family=all**, and **budget=standard**. The workflow uses the pinned Q4 model. Each family shares a single backend when it stays healthy. Inspect `draft-report.json`, the source, and `backend-*/session.json` in each of the four shard artifacts.
+2. Review the Python drafts you want to measure. For each family, dispatch **paired-render**, select the family, supply the draft workflow run ID, and put the reviewed source hashes and scene names in `batch_approvals`. The key is `case-id/condition`, where the condition is `python` or `grounded`. Omit drafts you cannot approve.
+
+   ```json
+   {"vector-axis-aligned/grounded":{"sha256":"<the reviewed scene.py SHA-256>","scene":"VectorAddition"}}
+   ```
+
+3. Download each render run's **manim-render** artifact into a separate directory under one parent. It contains `comparison.json`, video files, and the underlying audits. The checked storyboard serves as the same initial input for both compiled conditions. Each free-form draft remains gated by the separately supplied source hash.
+4. Aggregate the four shards and prepare the independent review sample.
+
+   ```powershell
+   uv run --no-sync python scripts/report_storyboard_benchmark.py --artifacts output/paired-renders --output output/paired-summary.json --blind-sample output/paired-blind-review
+   ```
+
+   Share the blind review folder without its separate key. To add completed ratings, rerun with `--reviews <ratings.csv>` and `--review-key <paired-blind-review-key.json>`. The report keeps unscored reviews and unknown token costs explicit. It reports model and render time separately from setup unless supplied measured overhead by condition.

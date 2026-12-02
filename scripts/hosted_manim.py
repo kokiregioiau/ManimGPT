@@ -237,7 +237,7 @@ def main() -> int:
             result = run_storyboard_controls(PROJECT)
             if not result["passed"]:
                 raise ManimGPTError("Storyboard controls failed. See the uploaded report and renders.")
-            summary("Storyboard controls passed: intentional hold retained, clipping repaired, and wrong endpoint detected.")
+            summary("Storyboard controls passed: planned hold accepted, clipping repaired, frozen motion and wrong math detected.")
         else:
             return render(args.task == "smoke", args.quality)
     except (ManimGPTError, OSError, ValueError, subprocess.SubprocessError) as exc:

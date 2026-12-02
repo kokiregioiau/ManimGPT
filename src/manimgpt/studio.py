@@ -75,12 +75,16 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         if ir is not None:
             path = run / "scene.py"
             if ir.get("family") == vector_storyboard.FAMILY:
-                if position := (layout_hints or {}).get("equation"):
+                learned, rules = learned_layout(project, vector_storyboard.FAMILY)
+                explicit = (layout_hints or {}).get("equation")
+                position = explicit or learned.get("label_equation")
+                if position in vector_storyboard.LAYOUTS and position != ir["layout"]["equation"]:
                     u, v = (vector_storyboard.point(ir["operands"][name]) for name in ("u", "v"))
-                    ir, facts = vector_storyboard.validate(vector_storyboard.build(u, v, ir["approach"], position))
+                    ir, facts = vector_storyboard.validate(vector_storyboard.build(
+                        u, v, ir["approach"], position, version=ir["version"]))
                     result = result | {"ir": ir, "facts": facts}
                 source, source_map = vector_storyboard.compile_source(ir)
-                storyboard = {"source_map": source_map}
+                storyboard = {"source_map": source_map, "visual_rules": [] if explicit else rules}
                 write_json(run / "storyboard.json", {"plan": ir, "source_map": source_map})
             else:
                 source = composed.emit_source(ir)
@@ -230,9 +234,10 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
     if generation.get("variant") == "composed":
         report["manim_ir"] = generation.get("manim_ir")
     repair = report["visual_repair"]
+    prior_run = prior = None
     if repair:
         try:
-            _, prior = render_report(project, repair["before"])
+            prior_run, prior = render_report(project, repair["before"])
             finding = next((i for i in prior["visual_review"]["issues"] if i["id"] == repair["issue"]), None)
             if finding is not None:
                 item["comparison_at"] = finding["timestamp_s"]
@@ -258,6 +263,16 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
             report["visual_review"]["status"] = "partial"
     if passed and Path(case["video"]).is_file():
         report["video_sha256"] = video_digest(Path(case["video"]))
+    revision = None
+    if prior_run is not None and repair.get("family") == vector_storyboard.FAMILY:
+        from manimgpt.manim.storyboard_repair import revision_evidence
+
+        try:
+            revision = revision_evidence(project, prior_run, prior, run, report)
+        except (KeyError, OSError, ValueError, ManimGPTError) as exc:
+            revision = {"status": "unresolved", "error": str(exc)}
+        write_json(run / "storyboard-repair.json", revision)
+        repair["verified"] = revision["status"] == "verified"
     report["release_status"] = release_status(report)
     vision_review = {"status": "disabled", "frames": [], "issues": [], "summary": "", "error": None}
     if passed and vision_review_requested:
@@ -279,5 +294,5 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
         write_json(generation_run / "last-render.json", {"run": run.name, "source_sha256": digest})
     return {"passed": passed, "render": case, "vision_review": vision_review,
             "visual_review": report["visual_review"], "release_status": report["release_status"],
-            "visual_repair": report["visual_repair"],
+            "visual_repair": report["visual_repair"], "storyboard_repair": revision,
             "run": str(run), "error": worker["error"] or case.get("error")}

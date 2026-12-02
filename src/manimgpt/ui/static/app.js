@@ -790,7 +790,8 @@ function localReviewView(p) {
     `<figure style="margin:0"><img src="${esc(mediaUrl(path))}" alt="${esc(label)}" style="max-width:180px;width:100%"><figcaption>${esc(label)}</figcaption></figure>` : '';
   const manual = p.quality === '720p' && p.release === 'draft';
   const timeline = a.timeline;
-  const canRemember = compare?.offset === 'serial_fade' ? timeline?.complete : a.coverage === 'checked';
+  const canRemember = compare?.family === 'vector_addition' ? compare.verified :
+    compare?.offset === 'serial_fade' ? timeline?.complete : a.coverage === 'checked';
   const seconds = n => Number(n).toFixed(2);
   return `<section class="vision-review">
     <div class="vision-review-head"><strong>${esc(detail)}</strong><span class="mono muted">${esc(status)}</span></div>
@@ -1603,6 +1604,7 @@ const ACT = {
   'play': () => { const v = document.getElementById('mgVideo'); if (v) { if (v.paused) v.play(); else v.pause(); } },
   'seek-to': a => { const v = document.getElementById('mgVideo'); if (v && v.duration) v.currentTime = Math.max(0, Math.min(v.duration, Number(a) || 0)); },
   'visual-repair': issue => visualAction('repair', { issue }, result => {
+    if (result.quality) S.renderQuality = result.quality;
     if (result.generation) { go('chat', result.generation); return; }
     Object.assign(S.recode, { open: true, source: result.source, instruction: result.instruction,
       start: result.range[0] || '', end: result.range[1] || '', visualRepair: result.repair, error: null });
