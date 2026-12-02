@@ -40,7 +40,8 @@ def _parser() -> argparse.ArgumentParser:
     generate.add_argument("--budget", choices=GENERATION_BUDGETS, default="standard",
                           help="use the Long context and output budget for complex scenes")
     generate.add_argument("--output", type=Path, help="copy a statically valid scene to a custom path")
-    generate.add_argument("--variant", choices=("baseline", "improved", "verified", "composed"), default="improved")
+    generate.add_argument("--variant", choices=("baseline", "improved", "grounded", "verified", "composed"),
+                          default="improved")
     generate.add_argument("--storyboard-approach", choices=("head_to_tail", "parallelogram", "two_routes"),
                           help="override the vector storyboard presentation in Composed mode")
     plan = core.add_parser("plan", help="show matching Manim techniques and checked scene facts without loading a model")

@@ -106,22 +106,26 @@ def compare(name: str, budget: str) -> int:
     return 0
 
 
+def export_draft(run: Path, draft: Path) -> Path:
+    draft.mkdir()
+    for filename in ("scene.py", "generation.json", "scene.raw.txt", "storyboard.json", "session.json"):
+        if (run / filename).is_file():
+            shutil.copyfile(run / filename, draft / filename)
+    return draft
+
+
 def generate(name: str, budget: str) -> int:
     prompt = os.environ["MANIM_PROMPT"]
     if not prompt.strip():
         raise ManimGPTError("Enter a prompt for generate mode.")
-    variant = "composed" if os.environ.get("MANIM_GENERATION_MODE") == "storyboard" else "improved"
+    modes = {"storyboard": "composed", "python": "improved", "python_grounded": "grounded"}
+    variant = modes[os.environ.get("MANIM_GENERATION_MODE", "python")]
     approach = os.environ.get("MANIM_APPROACH", "auto")
     if approach != "auto" and variant != "composed":
         raise ManimGPTError("Choose storyboard mode to override its approach.")
     result = generate_scene(PROJECT, prompt, name, variant, compile_verified=False, budget=budget,
                             storyboard_approach=approach if approach != "auto" else None)
-    run = Path(result["run"])
-    draft = PROJECT / "hosted-draft"
-    draft.mkdir()
-    for filename in ("scene.py", "generation.json", "scene.raw.txt", "storyboard.json", "session.json"):
-        if (run / filename).is_file():
-            shutil.copyfile(run / filename, draft / filename)
+    draft = export_draft(Path(result["run"]), PROJECT / "hosted-draft")
     if not result["passed"]:
         reason = result.get("decision", {}).get("reason")
         raise ManimGPTError(reason or "The draft failed static checks or reached its token limit. See the draft artifact.")
@@ -179,12 +183,24 @@ def render(smoke: bool, quality: str) -> int:
     if not frame_count:
         raise ManimGPTError("The rendered video had no decodable frames.")
     summary(f"Rendered and decoded **{video.name}** ({video.stat().st_size:,} bytes, {frame_count} frames).")
+    if quality == "layout" and not smoke and os.environ.get("MANIM_REPAIR_LAYOUT") == "true":
+        from manimgpt.manim.storyboard_repair import repair_vector_preview
+
+        evidence = repair_vector_preview(PROJECT, run, result)
+        if evidence and evidence["status"] == "verified":
+            export_draft(Path(evidence["generation_run"]), PROJECT / "hosted-revision")
+            summary(f"Verified layout repair. Review the revised **manim-draft** and use run "
+                    f"`{os.environ['GITHUB_RUN_ID']}`, scene `VectorAdditionScene`, "
+                    f"SHA-256 `{evidence['after']['source_sha256']}` for final rendering.")
+        elif evidence:
+            summary("The layout revision needs further review. See storyboard-repair.json.")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "tex-preflight", "smoke", "render"))
+    parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "tex-preflight",
+                                         "smoke", "render", "storyboard-controls"))
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
     parser.add_argument("--budget", choices=GENERATION_BUDGETS, default="long")
     parser.add_argument("--quality", choices=("preview", "layout", "720p"), default="720p")
@@ -200,6 +216,13 @@ def main() -> int:
             return generate(args.model, args.budget)
         elif args.task == "tex-preflight":
             tex_preflight()
+        elif args.task == "storyboard-controls":
+            from manimgpt.evaluation.storyboard_controls import run_storyboard_controls
+
+            result = run_storyboard_controls(PROJECT)
+            if not result["passed"]:
+                raise ManimGPTError("Storyboard controls failed. See the uploaded report and renders.")
+            summary("Storyboard controls passed: intentional hold retained, clipping repaired, and wrong endpoint detected.")
         else:
             return render(args.task == "smoke", args.quality)
     except (ManimGPTError, OSError, ValueError, subprocess.SubprocessError) as exc:

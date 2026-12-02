@@ -17,8 +17,8 @@ from manimgpt.hardware.monitor import MemoryPolicy, snapshot
 from manimgpt.manim.generator import CODE_SAMPLING_ARGS, generation_passed, reached_token_limit, scene_messages
 from manimgpt.manim import composed, vector_storyboard
 from manimgpt.manim.advanced import facts_from_spec, scene_spec, visual_contract
-from manimgpt.manim.knowledge import prompt_guidance, techniques_for
-from manimgpt.manim.render_check import render_issues
+from manimgpt.manim.knowledge import api_examples, prompt_guidance, techniques_for
+from manimgpt.manim.render_check import pinned_api_issues, render_issues
 from manimgpt.manim.syntax_check import inspect_source
 from manimgpt.manim.verified import VERSION, emit_source, verify_request
 from manimgpt.manim.visual_audit import AUDIT_VERSION
@@ -71,6 +71,10 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         if ir is not None:
             path = run / "scene.py"
             if ir.get("family") == vector_storyboard.FAMILY:
+                if position := (layout_hints or {}).get("equation"):
+                    u, v = (vector_storyboard.point(ir["operands"][name]) for name in ("u", "v"))
+                    ir, facts = vector_storyboard.validate(vector_storyboard.build(u, v, ir["approach"], position))
+                    result = result | {"ir": ir, "facts": facts}
                 source, source_map = vector_storyboard.compile_source(ir)
                 storyboard = {"source_map": source_map}
                 write_json(run / "storyboard.json", {"plan": ir, "source_map": source_map})
@@ -117,9 +121,11 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
     policy = MemoryPolicy(**load_config(project, "memory"))
     default, models = registry(project)
     model = models[model_name or default]
-    messages = scene_messages(prompt, settings.manim_version, variant)
+    python_mode = variant in {"improved", "grounded"}
+    messages = scene_messages(prompt, settings.manim_version, "improved" if python_mode else variant)
     rules = []
-    if variant == "improved":
+    examples = api_examples(prompt, settings.manim_version) if variant == "grounded" else []
+    if python_mode:
         messages[0]["content"] += (
             " Use only Manim and Python's math module. Reuse helpers for repeated visual elements. "
             "Hold the final frame. For differentiation, plot the exact derivative as a separate lambda."
@@ -127,8 +133,10 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         messages[0]["content"] += prompt_guidance(techniques)
         rules, guidance = repair_guidance(project, prompt, techniques)
         messages[0]["content"] += guidance
+    if examples:
+        messages[0]["content"] += "\nPinned Manim CE API examples:\n" + "\n".join(card["example"] for card in examples)
     try:
-        sampling = CODE_SAMPLING_ARGS if variant == "improved" and inference_settings is None else ()
+        sampling = CODE_SAMPLING_ARGS if python_mode and inference_settings is None else ()
         with load_backend(project, model, settings, policy, run, extra_args=sampling) as backend:
             backend.report.update(messages=messages, variant=variant)
             reply, timing = complete(backend, messages, "completion", on_fragment=on_fragment,
@@ -137,12 +145,15 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         raise ManimGPTError(f"{exc}\nRun directory: {run}") from exc
     checks = save_generation(reply, run, "scene")
     truncated = reached_token_limit(timing)
-    issues = render_issues((run / "scene.py").read_text(encoding="utf-8")) if checks["source_file"] else []
+    source = (run / "scene.py").read_text(encoding="utf-8") if checks["source_file"] else ""
+    issues = render_issues(source)
+    if variant == "grounded":
+        issues.extend(pinned_api_issues(source))
     data = {"session": str(run / "session.json"), "inference": timing, "wall_seconds": perf_counter() - started,
             "prompt": prompt, "variant": variant, "model": model.name, "checks": checks, "review_required": True,
             "budget": budget,
             "token_limit_reached": truncated, "render_issues": issues, "techniques": techniques, "visual_rules": rules,
-            "passed": generation_passed(checks, truncated) and not issues}
+            "api_examples": examples, "passed": generation_passed(checks, truncated) and not issues}
     write_json(run / "generation.json", data)
     return data | {"run": str(run), "reply": reply}
 
@@ -160,7 +171,7 @@ def render_fixture(project: Path, fixture_id: str) -> dict:
 
 def render_approved(project: Path, generation_run: Path, approved_sha256: str, scene_class: str, *,
                     quality: str = "preview", vision_review_requested: bool = False, on_phase=None,
-                    reuse_checked: bool = True) -> dict:
+                    reuse_checked: bool = True, comparison_at: float | None = None) -> dict:
     """Render a generated scene only if the saved source still matches the approved hash and scene class."""
     from manimgpt.manim.render_worker import RenderSettings, render_sources
 
@@ -203,6 +214,8 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
         contract = composed.visual_contract(ir)
     item = {"id": f"approved-{digest[:12]}", "source": source, "scene_class": scene_class, "expected_error": None,
             "audit": contract}
+    if comparison_at is not None:
+        item["comparison_at"] = comparison_at
     report = {"kind": "approved generated render", "generation": str(generation_run), "source_sha256": digest,
               "scene_class": scene_class, "quality": quality, "render_settings": asdict(render), "before": snapshot()}
     report["visual_repair"] = generation.get("visual_repair")
@@ -219,6 +232,7 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
         except (KeyError, ManimGPTError):
             pass
     if (contract and quality == "720p" and reuse_checked and not vision_review_requested and not repair
+            and comparison_at is None
             and source == original_verified_source):
         profile = asdict(render) | {"manim_version": settings.manim_version}
         report["cache_key"] = checked_cache_key(digest, scene_class, profile, AUDIT_VERSION)

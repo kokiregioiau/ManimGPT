@@ -9,7 +9,7 @@ from manimgpt.manim.latex import fraction_latex
 FAMILY = "vector_addition"
 VERSION = 1
 APPROACHES = ("head_to_tail", "parallelogram", "two_routes")
-LAYOUTS = {"right": (3.2, 0.0), "upper_right": (3.2, 1.8)}
+LAYOUTS = {"right": (3.2, 0.0), "upper_right": (3.2, 1.8), "right_margin": (5.4, 0.0)}
 ORIGIN = (Fraction(0), Fraction(0))
 LIMIT = 8
 NUMBER = r"[+-]?\d{1,3}(?:/\d{1,3})?"

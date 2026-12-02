@@ -1,0 +1,22 @@
+# Hosted storyboard engineering and verification
+
+## Baseline
+
+The baseline is `8c28a2b`, the head of [PR #3](https://github.com/kokiregioiau/ManimGPT/pull/3), merged as `c81c3dd`. The hosted Q4 benchmark ran on `windows-2025`, Manim Community Edition 0.21.0, and llama.cpp b12436. Its Long profile uses an 8,192-token context, a maximum of 3,072 output tokens, and a 120-second comparison limit per prompt. Q4 passed three static checks and peaked at 2,087 MiB of model working set with 11,503 MiB of minimum available runner memory. The test did not measure mathematical or visual acceptance. [Benchmark](https://github.com/kokiregioiau/ManimGPT/actions/runs/46583813799)
+
+The baseline vector-addition draft passed static checks and then failed on `NumberPlane(grid_unit_size=...)`. A separate circle-and-equation render succeeded at 720p after retrying a TeX package download. Its successful run took 56 seconds to install TeX and 15 seconds to render and decode the MP4. [Failed vector scene](https://github.com/kokiregioiau/ManimGPT/actions/runs/46588078210) · [Successful circle render](https://github.com/kokiregioiau/ManimGPT/actions/runs/46588749616/job/142442072008)
+
+## Pinned TeX acceptance runs
+
+| Layout smoke run | Asset cache | Cache restore step | Installer and package registration | Formula preflight | Render and decode |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Cold](https://github.com/kokiregioiau/ManimGPT/actions/runs/46850839653) | Miss | <1 s | 87 s | 12 s | 7 s |
+| [Warm](https://github.com/kokiregioiau/ManimGPT/actions/runs/46851320350) | Verified hit for both files | 4 s | 52 s | 10 s | 30 s |
+
+Both runs compiled a fraction inside a nested matrix, passed SVG conversion, and produced a decodable 48-frame layout MP4. The warm installation step was 35 seconds faster in this pair. Rendering also varied, so this is a smoke test and cache verification, with too few trials for a general speed claim. The cache saves the pinned distribution bytes. The fresh Windows runner still installs and registers them.
+
+## Token decisions
+
+The baseline tokenizer uses Qwen's token IDs. Q4 changes weight precision, and quantum encoding would change the model's representation and execution. Quixer combined token unitaries and evaluated next-word prediction in a classical simulation. Lambeq compiled parsed sentences to diagrams, tensor networks, or small quantum circuits. Neither experiment measures a speedup for the current Qwen deployment. Preparing arbitrary quantum states and measuring circuit outputs have costs distinct from the size of the quantum register. [Quixer](https://arxiv.org/html/2406.04305v1) · [Lambeq](https://arxiv.org/abs/2110.04236) · [Quantum state preparation](https://arxiv.org/abs/quant-ph/0407010)
+
+The vector planner asks Q4 for a grammar-constrained presentation choice and keeps the operands bound to the validated request. The first [hosted Q4 run](https://github.com/kokiregioiau/ManimGPT/actions/runs/46852127006) recorded 91 templated input tokens, 20 output tokens, and 2.59 seconds for the inference request. It selected the parallelogram. Compare it with free-form generation on matched prompts and include detection and repair costs before drawing a delivery-efficiency conclusion.

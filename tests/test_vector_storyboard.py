@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from manimgpt.manim import composed, vector_storyboard as vectors
+from manimgpt.manim.knowledge import api_examples
+from manimgpt.manim.render_check import pinned_api_issues
 from manimgpt.studio import generate_scene
 
 
@@ -14,6 +16,15 @@ PROMPT = ("Animate the addition of two planar vectors on a coordinate plane. "
 
 
 class VectorStoryboardTests(TestCase):
+    def test_pinned_api_detects_bad_grid_keyword_in_generated_python(self):
+        bad = "import manim as m\nplane = m.NumberPlane(grid_unit_size=1)"
+        self.assertIn("grid_unit_size", pinned_api_issues(bad)[0])
+        scoped = "from manim import *\ndef build(NumberPlane):\n    return NumberPlane(grid_unit_size=1)"
+        self.assertEqual(pinned_api_issues(scoped), [])
+        examples = api_examples("Animate vector addition on a coordinate plane.", "0.21.0")
+        self.assertEqual([card["id"] for card in examples], ["vectors"])
+        self.assertEqual(api_examples("Animate vector addition.", "0.22.1"), [])
+
     def test_all_approaches_match_math_and_compile(self):
         for approach in vectors.APPROACHES:
             with self.subTest(approach=approach):

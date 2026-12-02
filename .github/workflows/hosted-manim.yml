@@ -8,7 +8,7 @@ on:
       task:
         description: Task to run
         type: choice
-        options: [compare, generate, render, smoke]
+        options: [compare, generate, render, smoke, storyboard-controls]
         default: generate
       model:
         description: 3B model for generation (compare uses all three)
@@ -23,7 +23,7 @@ on:
       generation_mode:
         description: Python draft or checked storyboard (generate only)
         type: choice
-        options: [python, storyboard]
+        options: [python, python_grounded, storyboard]
         default: python
       storyboard_approach:
         description: Optional presentation override for two vectors
@@ -47,6 +47,10 @@ on:
         type: choice
         options: [720p, layout, preview]
         default: 720p
+      repair_layout:
+        description: Try one measured correction for a checked storyboard layout
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -164,7 +168,8 @@ jobs:
           MANIM_SCENE: ${{ inputs.scene }}
           MANIM_SHA256: ${{ inputs.source_sha256 }}
           MANIM_QUALITY: ${{ inputs.quality || '720p' }}
-          MANIM_STAGE: ${{ inputs.task == 'render' && 'render' || 'smoke' }}
+          MANIM_STAGE: ${{ inputs.task == 'render' && 'render' || inputs.task == 'storyboard-controls' && 'storyboard-controls' || 'smoke' }}
+          MANIM_REPAIR_LAYOUT: ${{ inputs.repair_layout }}
         run: uv run --no-sync python scripts/hosted_manim.py $env:MANIM_STAGE --quality $env:MANIM_QUALITY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -173,4 +178,13 @@ jobs:
           path: |
             runs/render-*/
             runs/hosted-render-result.json
+            runs/storyboard-controls.json
+          retention-days: 7
+      - name: Upload a verified revised draft when available
+        if: inputs.repair_layout
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: manim-draft
+          path: hosted-revision/
+          if-no-files-found: ignore
           retention-days: 7
