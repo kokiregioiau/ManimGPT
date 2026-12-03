@@ -47,7 +47,7 @@ Report exact counts out of the full planned set for each condition. Report suppo
 4. Aggregate the four shards and prepare the independent review sample.
 
    ```powershell
-   uv run --no-sync python scripts/report_storyboard_benchmark.py --artifacts output/paired-renders --output output/paired-summary.json --blind-sample output/paired-blind-review
+   uv run --no-sync python scripts/report_storyboard_benchmark.py --artifacts output/paired-renders --output output/paired-summary.json --verify-videos --blind-sample output/paired-blind-review
    ```
 
    Share the blind review folder without its separate key. To add completed ratings, rerun with `--reviews <ratings.csv>` and `--review-key <paired-blind-review-key.json>`. The report keeps unscored reviews and unknown token costs explicit.

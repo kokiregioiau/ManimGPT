@@ -160,6 +160,37 @@ def metrics(suite, rows, reviews, overhead=None):
     return results
 
 
+def artifact_video(row):
+    relative = PurePosixPath(row["video"])
+    trial = f"{row['id']}/{row['condition']}"
+    if relative.is_absolute() or ".." in relative.parts or relative.parts[:1] != ("runs",):
+        raise ManimGPTError(f"Invalid artifact video path for {trial}.")
+    root = Path(row["artifact_root"]).resolve()
+    path = root.joinpath(*relative.parts[1:]).resolve()
+    if not path.is_relative_to(root) or not path.is_file() or sha_file(path) != row["video_sha256"]:
+        raise ManimGPTError(f"Missing or altered video for {trial}.")
+    return path
+
+
+def verify_videos(rows):
+    from manimgpt.manim.frame_evidence import decode_metadata
+
+    by_digest, by_condition = {}, Counter()
+    for row in rows.values():
+        if row["status"] != "rendered":
+            continue
+        path = artifact_video(row)
+        digest = row["video_sha256"]
+        if digest not in by_digest:
+            video = decode_metadata(path)
+            if (video["width"], video["height"], video["fps"]) != (640, 360, 12):
+                raise ManimGPTError(f"The layout video has an unexpected profile: {path}.")
+            by_digest[digest] = video
+        by_condition[row["condition"]] += 1
+    return {"by_sha256": by_digest, "playable_cases_by_condition": dict(by_condition),
+            "unique_videos": len(by_digest)}
+
+
 def make_blind_sample(suite, rows, destination):
     destination.mkdir(parents=True, exist_ok=False)
     groups = defaultdict(list)
@@ -169,12 +200,7 @@ def make_blind_sample(suite, rows, destination):
         digest = row.get("video_sha256")
         if row["status"] != "rendered" or not digest or (case_id, digest) in seen:
             continue
-        relative = PurePosixPath(row["video"])
-        if relative.is_absolute() or ".." in relative.parts or relative.parts[:1] != ("runs",):
-            raise ManimGPTError(f"Invalid artifact video path for {case_id}/{condition}.")
-        path = Path(row["artifact_root"]).joinpath(*relative.parts[1:])
-        if not path.is_file() or sha_file(path) != digest:
-            raise ManimGPTError(f"Missing or altered video for {case_id}/{condition}.")
+        path = artifact_video(row)
         seen.add((case_id, digest))
         groups[case_id].append((path, digest, condition))
     # One matched pair per family where available. A single clip does not
@@ -218,6 +244,7 @@ def main():
     parser.add_argument("--blind-sample", type=Path)
     parser.add_argument("--overhead", type=Path, help="JSON with seconds of measured overhead by condition")
     parser.add_argument("--job-metadata", type=Path, help="Directory of GitHub API jobs-<run-id>.json results")
+    parser.add_argument("--verify-videos", action="store_true", help="Verify the hash and decode each playable MP4")
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
     suite, runs, rows, missing = collect(project, args.artifacts)
@@ -236,6 +263,8 @@ def main():
                   {key: row for key, row in rows.items() if key[0] in supported}, reviews)}
     if args.blind_sample:
         report["blind_review_candidates"] = make_blind_sample(suite, rows, args.blind_sample)
+    if args.verify_videos:
+        report["video_verification"] = verify_videos(rows)
     write_json(args.output, report)
 
 

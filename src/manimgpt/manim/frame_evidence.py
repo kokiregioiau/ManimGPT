@@ -18,10 +18,13 @@ def decode_metadata(path: Path) -> dict:
                 raise ValueError("The render has no video stream.")
             stream = container.streams.video[0]
             frames = sum(1 for _ in container.decode(stream))
-            if not frames or not stream.average_rate:
+            nominal_rate = stream.base_rate or stream.average_rate
+            if not frames or not nominal_rate:
                 raise ValueError("The render has no decodable frames or frame rate.")
             return {"frames": frames, "width": stream.width, "height": stream.height,
-                    "fps": float(stream.average_rate), "seconds": perf_counter() - started}
+                    "fps": float(nominal_rate),
+                    "average_fps": float(stream.average_rate) if stream.average_rate else None,
+                    "seconds": perf_counter() - started}
     except av.error.FFmpegError as exc:
         raise ValueError(f"The rendered video failed to decode. {exc}") from exc
 
