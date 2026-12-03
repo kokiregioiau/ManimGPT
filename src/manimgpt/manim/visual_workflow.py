@@ -292,6 +292,14 @@ def prepare_repair(project, run_id, issue_id):
     if issue is None:
         raise ManimGPTError("The finding is unavailable.")
     record = read_json(source_run / "generation.json")
+    from manimgpt.manim import vector_storyboard
+
+    if (record.get("manim_ir") or {}).get("family") == vector_storyboard.FAMILY:
+        from manimgpt.manim.storyboard_repair import prepare_vector_repair
+
+        prepared = prepare_vector_repair(project, source_run, run, report, [issue])
+        if prepared is not None:
+            return {"generation": prepared[0].name, "quality": report["quality"]}
     decision = record.get("decision") or {}
     role = next(iter(issue["objects"]), "")
     family = decision.get("operation")
@@ -341,6 +349,8 @@ def recode_parent(project, request, source):
 
 
 def confirm_repair(project, run_id):
+    from manimgpt.manim import vector_storyboard
+
     with _lock:
         after_run, after = render_report(project, run_id)
         report_video(after_run, after)
@@ -371,6 +381,14 @@ def confirm_repair(project, run_id):
                 _, original = _source_run(project, before)
                 _, revised = _source_run(project, after)
                 covered = _caption_swap(original, issue.get("labels", [])) == revised
+        if key[0] == vector_storyboard.FAMILY and key[1] == "label_equation" and issue and key[2] == issue["kind"]:
+            from manimgpt.manim.storyboard_repair import revision_evidence
+
+            evidence = revision_evidence(project, before_run, before, after_run, after)
+            covered = (evidence["status"] == "verified"
+                       and evidence == read_json(after_run / "storyboard-repair.json"))
+            if covered:
+                offset = evidence["patch"]["after"]
         if (issue is None or not covered
                 or signature(issue) in new or new - old or before["source_sha256"] == after["source_sha256"]
                 or before["video_sha256"] == after["video_sha256"]):
@@ -379,6 +397,11 @@ def confirm_repair(project, run_id):
             raise ManimGPTError("This correction has no reusable layout rule.")
         rule = {"id": "/".join(key), "family": key[0], "role": key[1], "kind": key[2],
                 "offset": offset, "enabled": True, "before": before_run.name, "after": after_run.name}
+        if key[0] == vector_storyboard.FAMILY:
+            rule["evidence"] = {label: {"source_sha256": evidence[label]["source_sha256"],
+                                        "video_sha256": evidence[label]["video_sha256"],
+                                        "frame_sha256": evidence[label]["frame"]["sha256"]}
+                                for label in ("before", "after")}
         rules = [item for item in memory_items(project) if item["id"] != rule["id"]]
         write_json(memory_path(project), {"version": 1, "items": [*rules, rule]})
         return rule

@@ -6,6 +6,7 @@ the same Job Object worker under the shared heavy-work lock and the physical-RAM
 """
 
 import json
+from contextlib import nullcontext
 from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import Path
@@ -15,10 +16,10 @@ from manimgpt.config import ManimGPTError, load_config, write_json, write_text
 from manimgpt.evaluation.benchmark import run_directory, save_generation
 from manimgpt.hardware.monitor import MemoryPolicy, snapshot
 from manimgpt.manim.generator import CODE_SAMPLING_ARGS, generation_passed, reached_token_limit, scene_messages
-from manimgpt.manim import composed
+from manimgpt.manim import composed, vector_storyboard
 from manimgpt.manim.advanced import facts_from_spec, scene_spec, visual_contract
-from manimgpt.manim.knowledge import prompt_guidance, techniques_for
-from manimgpt.manim.render_check import render_issues
+from manimgpt.manim.knowledge import api_examples, prompt_guidance, techniques_for
+from manimgpt.manim.render_check import pinned_api_issues, render_issues
 from manimgpt.manim.syntax_check import inspect_source
 from manimgpt.manim.verified import VERSION, emit_source, verify_request
 from manimgpt.manim.visual_audit import AUDIT_VERSION
@@ -32,9 +33,9 @@ from manimgpt.models.registry import registry
 RENDER_QUALITIES = ("preview", "layout", "720p")
 
 
-def local_scene_plan(prompt: str, variant: str) -> dict | None:
+def local_scene_plan(prompt: str, variant: str, *, storyboard_approach=None) -> dict | None:
     if variant == "composed":
-        result, requires_model = composed.plan_request(prompt)
+        result, requires_model = composed.plan_request(prompt, storyboard_approach)
         return None if requires_model else result
     if variant not in {"improved", "verified"}:
         return None
@@ -44,7 +45,8 @@ def local_scene_plan(prompt: str, variant: str) -> dict | None:
 
 def generate_scene(project: Path, prompt: str, model_name: str | None = None, variant: str = "improved",
                    on_fragment=None, on_run=None, *, layout_hints=None, compile_verified=True,
-                   inference_settings=None, composed_planner="auto", budget="standard") -> dict:
+                   inference_settings=None, composed_planner="auto", budget="standard", storyboard_approach=None,
+                   shared_backend=None) -> dict:
     """Generate one scene, save the raw reply and extracted source, and statically check it (never executed)."""
     if budget not in GENERATION_BUDGETS:
         raise ManimGPTError("Choose the Standard or Long generation budget.")
@@ -53,7 +55,7 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         on_run(run)
     started = perf_counter()
     if variant == "composed":
-        result, requires_model = composed.plan_request(prompt)
+        result, requires_model = composed.plan_request(prompt, storyboard_approach)
         selected_model, reply, timing = None, "", {}
         if result["status"] == "verified" and (composed_planner == "always"
                                               or composed_planner == "auto" and requires_model):
@@ -61,15 +63,31 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
             policy = MemoryPolicy(**load_config(project, "memory"))
             default, models = registry(project)
             model = models[model_name or default]
-            with load_backend(project, model, settings, policy, run) as backend:
+            session = (nullcontext(shared_backend) if shared_backend is not None else
+                       load_backend(project, model, settings, policy, run))
+            with session as backend:
                 result, reply, timing = composed.model_plan(backend, prompt, result, on_fragment)
             selected_model = model.name
             write_text(run / "scene.raw.txt", reply)
         ir = result.get("ir")
         checks, digest = {}, None
+        storyboard = {}
         if ir is not None:
             path = run / "scene.py"
-            source = composed.emit_source(ir)
+            if ir.get("family") == vector_storyboard.FAMILY:
+                learned, rules = learned_layout(project, vector_storyboard.FAMILY)
+                explicit = (layout_hints or {}).get("equation")
+                position = explicit or learned.get("label_equation")
+                if position in vector_storyboard.LAYOUTS and position != ir["layout"]["equation"]:
+                    u, v = (vector_storyboard.point(ir["operands"][name]) for name in ("u", "v"))
+                    ir, facts = vector_storyboard.validate(vector_storyboard.build(
+                        u, v, ir["approach"], position, version=ir["version"]))
+                    result = result | {"ir": ir, "facts": facts}
+                source, source_map = vector_storyboard.compile_source(ir)
+                storyboard = {"source_map": source_map, "visual_rules": [] if explicit else rules}
+                write_json(run / "storyboard.json", {"plan": ir, "source_map": source_map})
+            else:
+                source = composed.emit_source(ir)
             checks = inspect_source(source, path.name) | {"source_file": str(path)}
             if not generation_passed(checks, False):
                 raise ManimGPTError("The Composed emitter produced invalid source.")
@@ -79,7 +97,7 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
                 "manim_ir": ir, "checks": checks, "source_sha256": digest, "inference": timing,
                 "review_required": ir is not None, "passed": ir is not None,
                 "token_limit_reached": bool(timing and reached_token_limit(timing)),
-                "wall_seconds": perf_counter() - started}
+                "wall_seconds": perf_counter() - started, **storyboard}
         write_json(run / "generation.json", data)
         return data | {"run": str(run), "reply": reply}
     techniques = techniques_for(prompt) if variant != "baseline" else []
@@ -111,9 +129,11 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
     policy = MemoryPolicy(**load_config(project, "memory"))
     default, models = registry(project)
     model = models[model_name or default]
-    messages = scene_messages(prompt, settings.manim_version, variant)
+    python_mode = variant in {"improved", "grounded"}
+    messages = scene_messages(prompt, settings.manim_version, "improved" if python_mode else variant)
     rules = []
-    if variant == "improved":
+    examples = api_examples(prompt, settings.manim_version) if variant == "grounded" else []
+    if python_mode:
         messages[0]["content"] += (
             " Use only Manim and Python's math module. Reuse helpers for repeated visual elements. "
             "Hold the final frame. For differentiation, plot the exact derivative as a separate lambda."
@@ -121,22 +141,30 @@ def generate_scene(project: Path, prompt: str, model_name: str | None = None, va
         messages[0]["content"] += prompt_guidance(techniques)
         rules, guidance = repair_guidance(project, prompt, techniques)
         messages[0]["content"] += guidance
+    if examples:
+        messages[0]["content"] += "\nPinned Manim CE API examples:\n" + "\n".join(card["example"] for card in examples)
     try:
-        sampling = CODE_SAMPLING_ARGS if variant == "improved" and inference_settings is None else ()
-        with load_backend(project, model, settings, policy, run, extra_args=sampling) as backend:
+        sampling = CODE_SAMPLING_ARGS if python_mode and inference_settings is None else ()
+        session = (nullcontext(shared_backend) if shared_backend is not None else
+                   load_backend(project, model, settings, policy, run, extra_args=sampling))
+        with session as backend:
             backend.report.update(messages=messages, variant=variant)
             reply, timing = complete(backend, messages, "completion", on_fragment=on_fragment,
-                                     fit_context=inference_settings is None)
+                                     fit_context=inference_settings is None or shared_backend is not None)
     except ManimGPTError as exc:
         raise ManimGPTError(f"{exc}\nRun directory: {run}") from exc
     checks = save_generation(reply, run, "scene")
     truncated = reached_token_limit(timing)
-    issues = render_issues((run / "scene.py").read_text(encoding="utf-8")) if checks["source_file"] else []
-    data = {"session": str(run / "session.json"), "inference": timing, "wall_seconds": perf_counter() - started,
+    source = (run / "scene.py").read_text(encoding="utf-8") if checks["source_file"] else ""
+    issues = render_issues(source)
+    if variant == "grounded":
+        issues.extend(pinned_api_issues(source))
+    session_run = shared_backend.run if shared_backend is not None else run
+    data = {"session": str(session_run / "session.json"), "inference": timing, "wall_seconds": perf_counter() - started,
             "prompt": prompt, "variant": variant, "model": model.name, "checks": checks, "review_required": True,
             "budget": budget,
             "token_limit_reached": truncated, "render_issues": issues, "techniques": techniques, "visual_rules": rules,
-            "passed": generation_passed(checks, truncated) and not issues}
+            "api_examples": examples, "passed": generation_passed(checks, truncated) and not issues}
     write_json(run / "generation.json", data)
     return data | {"run": str(run), "reply": reply}
 
@@ -154,7 +182,7 @@ def render_fixture(project: Path, fixture_id: str) -> dict:
 
 def render_approved(project: Path, generation_run: Path, approved_sha256: str, scene_class: str, *,
                     quality: str = "preview", vision_review_requested: bool = False, on_phase=None,
-                    reuse_checked: bool = True) -> dict:
+                    reuse_checked: bool = True, comparison_at: float | None = None) -> dict:
     """Render a generated scene only if the saved source still matches the approved hash and scene class."""
     from manimgpt.manim.render_worker import RenderSettings, render_sources
 
@@ -197,6 +225,8 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
         contract = composed.visual_contract(ir)
     item = {"id": f"approved-{digest[:12]}", "source": source, "scene_class": scene_class, "expected_error": None,
             "audit": contract}
+    if comparison_at is not None:
+        item["comparison_at"] = comparison_at
     report = {"kind": "approved generated render", "generation": str(generation_run), "source_sha256": digest,
               "scene_class": scene_class, "quality": quality, "render_settings": asdict(render), "before": snapshot()}
     report["visual_repair"] = generation.get("visual_repair")
@@ -204,15 +234,17 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
     if generation.get("variant") == "composed":
         report["manim_ir"] = generation.get("manim_ir")
     repair = report["visual_repair"]
+    prior_run = prior = None
     if repair:
         try:
-            _, prior = render_report(project, repair["before"])
+            prior_run, prior = render_report(project, repair["before"])
             finding = next((i for i in prior["visual_review"]["issues"] if i["id"] == repair["issue"]), None)
             if finding is not None:
                 item["comparison_at"] = finding["timestamp_s"]
         except (KeyError, ManimGPTError):
             pass
     if (contract and quality == "720p" and reuse_checked and not vision_review_requested and not repair
+            and comparison_at is None
             and source == original_verified_source):
         profile = asdict(render) | {"manim_version": settings.manim_version}
         report["cache_key"] = checked_cache_key(digest, scene_class, profile, AUDIT_VERSION)
@@ -231,6 +263,16 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
             report["visual_review"]["status"] = "partial"
     if passed and Path(case["video"]).is_file():
         report["video_sha256"] = video_digest(Path(case["video"]))
+    revision = None
+    if prior_run is not None and repair.get("family") == vector_storyboard.FAMILY:
+        from manimgpt.manim.storyboard_repair import revision_evidence
+
+        try:
+            revision = revision_evidence(project, prior_run, prior, run, report)
+        except (KeyError, OSError, ValueError, ManimGPTError) as exc:
+            revision = {"status": "unresolved", "error": str(exc)}
+        write_json(run / "storyboard-repair.json", revision)
+        repair["verified"] = revision["status"] == "verified"
     report["release_status"] = release_status(report)
     vision_review = {"status": "disabled", "frames": [], "issues": [], "summary": "", "error": None}
     if passed and vision_review_requested:
@@ -252,5 +294,5 @@ def render_approved(project: Path, generation_run: Path, approved_sha256: str, s
         write_json(generation_run / "last-render.json", {"run": run.name, "source_sha256": digest})
     return {"passed": passed, "render": case, "vision_review": vision_review,
             "visual_review": report["visual_review"], "release_status": report["release_status"],
-            "visual_repair": report["visual_repair"],
+            "visual_repair": report["visual_repair"], "storyboard_repair": revision,
             "run": str(run), "error": worker["error"] or case.get("error")}

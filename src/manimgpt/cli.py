@@ -40,7 +40,10 @@ def _parser() -> argparse.ArgumentParser:
     generate.add_argument("--budget", choices=GENERATION_BUDGETS, default="standard",
                           help="use the Long context and output budget for complex scenes")
     generate.add_argument("--output", type=Path, help="copy a statically valid scene to a custom path")
-    generate.add_argument("--variant", choices=("baseline", "improved", "verified", "composed"), default="improved")
+    generate.add_argument("--variant", choices=("baseline", "improved", "grounded", "verified", "composed"),
+                          default="improved")
+    generate.add_argument("--storyboard-approach", choices=("head_to_tail", "parallelogram", "two_routes"),
+                          help="override the vector storyboard presentation in Composed mode")
     plan = core.add_parser("plan", help="show matching Manim techniques and checked scene facts without loading a model")
     plan.add_argument("prompt")
     recode = core.add_parser("recode", help="repair, rewrite or check a Python scene for review")
@@ -400,7 +403,10 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "generate":
         from manimgpt.studio import generate_scene
 
-        data = generate_scene(project, args.prompt, args.model, args.variant, budget=args.budget)
+        if args.storyboard_approach and args.variant != "composed":
+            raise ManimGPTError("Choose the Composed variant to override a storyboard approach.")
+        data = generate_scene(project, args.prompt, args.model, args.variant, budget=args.budget,
+                              storyboard_approach=args.storyboard_approach)
         data.pop("reply")
         passed = data["passed"]
         if args.output and passed:

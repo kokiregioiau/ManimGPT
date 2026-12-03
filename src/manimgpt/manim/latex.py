@@ -130,6 +130,8 @@ class LatexBroker:
         self.requests = 0
         self.compiled = 0
         self.cached = 0
+        self.service_seconds = 0.0
+        self.compile_seconds = 0.0
         self.toolchain = None
 
     def serve_one(self, timeout):
@@ -141,6 +143,7 @@ class LatexBroker:
         except (FileNotFoundError, PermissionError):
             return
         self.requests = slot
+        started = time.perf_counter()
         response = {}
         try:
             payload = json.loads(content)
@@ -158,7 +161,11 @@ class LatexBroker:
             if cached.is_file():
                 self.cached += 1
             else:
-                data = _compile(expression, environment, self.directory, self.latex, self.dvisvgm, min(timeout, 15))
+                compile_started = time.perf_counter()
+                try:
+                    data = _compile(expression, environment, self.directory, self.latex, self.dvisvgm, min(timeout, 15))
+                finally:
+                    self.compile_seconds += time.perf_counter() - compile_started
                 with TemporaryDirectory(dir=self.cache) as folder:
                     staged = Path(folder) / "formula.svg"
                     staged.write_bytes(data)
@@ -173,6 +180,7 @@ class LatexBroker:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             response["error"] = str(exc)
         _publish(self.directory / f"tex-response-{slot:03}.json", response)
+        self.service_seconds += time.perf_counter() - started
 
 
 def install_worker_latex(directory):

@@ -1,15 +1,16 @@
 """Bounded local frame inspection for the pinned Cairo renderer."""
 
 from itertools import combinations
+from fractions import Fraction
 from pathlib import Path
 from weakref import WeakKeyDictionary
 
 if __package__:
-    from .frame_evidence import DarkTimeline, MIN_DARK_SECONDS
+    from .frame_evidence import DarkTimeline, MIN_DARK_SECONDS, MotionTimeline
 else:  # Loaded by the isolated Windows render worker.
-    from frame_evidence import DarkTimeline, MIN_DARK_SECONDS
+    from frame_evidence import DarkTimeline, MIN_DARK_SECONDS, MotionTimeline
 
-AUDIT_VERSION = "visual-v2"
+AUDIT_VERSION = "visual-v6"
 MIN_PAINT_OPACITY = 0.20
 
 
@@ -56,11 +57,16 @@ class FrameReview:
         self.checked_frames = 0
         self.error = None
         self.timeline = DarkTimeline()
+        self.motion_timeline = MotionTimeline()
+        self.previous_motion_frame = None
+        self.frozen_evidence = {}
         self.dark_frames = {}
         self.label_ids = WeakKeyDictionary()
         self.next_label_id = 1
         self.active_issues = set()
         self.motion = {}
+        self.motion_beats = {}
+        self.first_visible_labels = {}
         self.comparison_at = comparison_at
         self.comparison_frame = None
 
@@ -127,8 +133,10 @@ class FrameReview:
                 points = mobject.get_all_points()
             if not len(points) or not np.isfinite(points).all():
                 return None
-            a, b = camera.points_to_pixel_coords(mobject, np.array([points.min(axis=0), points.max(axis=0)]))
-            return (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+            screen = camera.points_to_pixel_coords(mobject, points)
+            left, top = screen.min(axis=0)
+            right, bottom = screen.max(axis=0)
+            return left, top, right, bottom
 
         labels = [(name, mob) for name, mob in roles.items() if name.startswith("label_")]
         if not self.contract:
@@ -150,14 +158,43 @@ class FrameReview:
             left, top, right, bottom = box
             boxes[name] = box
             label_values[name] = str(getattr(mob, "original_text", getattr(mob, "tex_string", "")))[:240]
+            if name in self.contract.get("instant_labels", ()) and name not in self.first_visible_labels:
+                self.first_visible_labels[name] = {
+                    "step": step, "timestamp_s": timestamp,
+                    "height_at_720p": round(float(bottom - top) * 720 / height, 2),
+                    "frame": self.save_frame(frame, timestamp, step, 24),
+                }
             if left < -1 or top < -1 or right > width + 1 or bottom > height + 1:
                 add("clipping", (name,), "The label extends beyond the camera frame.")
-            if stable and self.contract and (bottom - top) * 720 / height < 16:
-                add("small_text", (name,), "The settled label height is below 16 px at 720p.")
+            region = self.contract.get("regions", {}).get(name)
+            if region:
+                corners = camera.points_to_pixel_coords(mob, np.array([(*region[:2], 0), (*region[2:], 0)]))
+                min_x, min_y = corners.min(axis=0)
+                max_x, max_y = corners.max(axis=0)
+                if left < min_x or right > max_x or top < min_y or bottom > max_y:
+                    add("layout_region", (name,), "The label extends outside its storyboard region.")
+            if self.contract and (stable or name in self.contract.get("instant_labels", ())):
+                if (bottom - top) * 720 / height < 16:
+                    add("small_text", (name,), "The displayed label height is below 16 px at 720p.")
         if self.timeline.observe(frame, start, end, visible_label=bool(boxes)):
             dark_start = round(self.timeline.start, 4)
             if dark_start not in self.dark_frames:
                 self.dark_frames[dark_start] = self.save_frame(frame, timestamp, step, 24)
+        expected_motion = self.contract.get("motion", {}).get(step)
+        if expected_motion:
+            span = self.motion_beats.get(step)
+            if span is None:
+                span = {"start_s": timestamp, "frame": self.save_frame(frame, timestamp, step, 24)}
+                self.motion_beats[step] = span
+            span["end_s"] = round(end, 4)
+        if expected_motion or self.motion_timeline.step:
+            watching = bool(expected_motion) and not stable
+            span = self.motion_timeline.observe(frame, start, end, step if watching else None)
+            if span and self.previous_motion_frame is not None:
+                pixels, last_s, last_step = self.previous_motion_frame
+                key = (span["step"], span["start_s"])
+                self.frozen_evidence[key] = self.save_frame(pixels, last_s, last_step, 24)
+            self.previous_motion_frame = (frame.copy(), timestamp, step) if watching else None
         for (first, a), (second, b) in combinations(boxes.items(), 2):
             area = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
             smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
@@ -190,7 +227,22 @@ class FrameReview:
             for name in self.contract.get("absent", {}).get(step, ()):
                 if name in boxes or (not name.startswith("label_") and id(roles.get(name)) in active):
                     add("stale_object", (name,), "The previous step's object is still visible.")
-        for role in self.contract.get("motion", {}).get(step, ()):
+            grid = roles.get("grid")
+            endpoints = self.contract.get("endpoints", {})
+            if grid is not None:
+                for name in self.contract["required"].get(step, ()):
+                    mob, target = roles.get(name), endpoints.get(name)
+                    if target is None or id(mob) not in active:
+                        continue
+                    zero = target["kind"] == "point"
+                    actual = np.array([mob.get_center()] if zero else [mob.get_start(), mob.get_end()])
+                    coordinates = [target["end"]] if zero else [target["start"], target["end"]]
+                    expected = np.array([grid.c2p(*(float(Fraction(v)) for v in xy)) for xy in coordinates])
+                    seen = camera.points_to_pixel_coords(mob, actual)
+                    wanted = camera.points_to_pixel_coords(mob, expected)
+                    if np.max(np.abs(seen - wanted)) > max(2, height / 240):
+                        add("math_endpoint", (name,), "The rendered vector does not match its checked endpoints.")
+        for role in expected_motion or ():
             mob = roles.get(role)
             if mob is None or not (id(mob) in active or any(id(m) in active for m in mob.submobjects)):
                 continue
@@ -206,7 +258,8 @@ class FrameReview:
             self.comparison_frame = self.save_frame(frame, max(timestamp, self.comparison_at), step, 25)
         self.active_issues = active_issues
         self.checked_frames += num_frames
-        transition = step in {"shrink_secant_interval", "transform_grid", "flip_kernel"}
+        transition = step in {"shrink_secant_interval", "transform_grid", "flip_kernel"} or step in self.contract.get(
+            "transitions", ())
         elapsed = self.scene.last_t
         frame_time = 1 / camera.frame_rate
         marker = next((label for label, when in (("start", 0), ("middle", self.scene.duration / 2),
@@ -221,7 +274,8 @@ class FrameReview:
             for key, finding in findings:
                 if len(self.findings) < 100:
                     finding["labels"] = [label_values[name] for name in finding["objects"] if name in label_values]
-                    self.findings[key] = finding | {"frame": evidence}
+                    location = self.contract.get("source_map", {}).get("beats", {}).get(step)
+                    self.findings[key] = finding | ({"source": location} if location else {}) | {"frame": evidence}
         if stable:
             self.steps.add(step)
 
@@ -255,11 +309,31 @@ class FrameReview:
             for role in roles:
                 measurement = next((item for item in motion if item["step"] == step and item["role"] == role), None)
                 if not measurement or not measurement["moved"]:
+                    beat = self.motion_beats.get(step, {})
+                    interval = {name: beat[name] for name in ("start_s", "end_s")} if beat else None
+                    location = self.contract.get("source_map", {}).get("beats", {}).get(step)
                     issues.append({"id": f"missing_motion-{step}-{role}", "kind": "missing_motion", "severity": "high",
-                                   "objects": [role], "step": step, "timestamp_s": (measurement or {}).get("start_s", 0),
+                                   "objects": [role], "step": step, "timestamp_s": beat.get("start_s", 0),
+                                   "intervals": [interval | {"step": step}] if interval is not None else [],
+                                   "frame": beat.get("frame"), **({"source": location} if location else {}),
                                    "settled": False, "detail": "The expected object movement was not measured."})
         timeline["motion"] = motion
+        timeline["frozen_motion"] = self.motion_timeline.result()
+        for span in timeline["frozen_motion"]:
+            key = (span["step"], span["start_s"])
+            if key not in self.frozen_evidence and self.previous_motion_frame is not None:
+                pixels, timestamp, step = self.previous_motion_frame
+                if step == span["step"] and span["start_s"] <= timestamp <= span["end_s"]:
+                    self.frozen_evidence[key] = self.save_frame(pixels, timestamp, step, 24)
+            location = self.contract.get("source_map", {}).get("beats", {}).get(span["step"])
+            issues.append({"id": f"frozen_motion-{span['step']}-{span['start_s']}", "kind": "frozen_motion",
+                           "severity": "high", "objects": self.contract.get("motion", {}).get(span["step"], []),
+                           "step": span["step"], "settled": False, "timestamp_s": span["start_s"],
+                           "frame": self.frozen_evidence.get(key), "intervals": [span],
+                           **({"source": location} if location else {}),
+                           "detail": "Frames stayed unchanged during a transition that expects movement."})
         status = "findings" if issues else "passed" if complete else "partial"
         return {"status": status, "coverage": "checked" if complete else "partial",
                 "checked_frames": self.checked_frames, "frames": self.frames,
+                "first_visible_labels": self.first_visible_labels,
                 "issues": issues, "timeline": timeline, "comparison_frame": self.comparison_frame, "error": self.error}

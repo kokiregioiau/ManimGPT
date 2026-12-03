@@ -13,6 +13,25 @@ class Technique:
     api: str
 
 
+API_VERSION = "0.21.0"
+API_SOURCE = "https://github.com/ManimCommunity/manim/tree/v0.21.0"
+API_CARDS = (
+    ("vectors", r"\bvectors?\b|\bnumberplane\b|\bgrid_unit_size\b|\bcoordinate plane\b",
+     "NumberPlane(x_range=[-4,4,1], y_range=[-4,4,1], x_length=6, y_length=6).shift(LEFT*2). "
+     "Arrow(start=plane.c2p(0,0), end=plane.c2p(2,1), buff=0). Use the third range item for the step. "
+     "Compute vector sums numerically. TransformFromCopy(v, target) keeps the original arrow."),
+    ("graphs", r"\bplots?\b|\bgraphs?\b|\bsecants?\b|\bderivativ\w*\b|\btangents?\b",
+     "axes = Axes(x_range=[-3,3,1], y_range=[-2,8,2]); curve = axes.plot(lambda x: x*x). "
+     "Put a point on the graph as Dot(axes.c2p(x, f(x))). Use explicit coordinates and a numeric derivative."),
+    ("equations", r"\blatex\b|\bequations?\b|\bmathtex\b|\bexpan\w*\b|\bmatrix\b|\bfactor\w*\b",
+     r'eq = MathTex(r"\frac{1}{2}+\frac{1}{2}=1").to_edge(UP); self.play(Write(eq)). '
+     "Place the equation before its reveal. Use TransformMatchingTex(old, new) for corresponding LaTeX parts."),
+    ("camera", r"\bzoom\b|\bcamera\b|\bclose[- ]up\b",
+     "Use MovingCameraScene for a moving camera. Save self.camera.frame first, animate its scale and position, "
+     "then restore it with Restore(self.camera.frame)."),
+)
+
+
 TECHNIQUES = (
     Technique("secant-tangent", "A parameter drives the secant",
               (r"secants?", r"tangents?", r"derivativ\w*", r"differentiation"),
@@ -67,3 +86,12 @@ def prompt_guidance(cards: list[dict]) -> str:
         return ""
     return "\nManim CE techniques for this task:\n" + "\n".join(
         f"- {card['beats']} {card['api']}" for card in cards)
+
+
+def api_examples(prompt: str, version: str) -> list[dict]:
+    if version != API_VERSION:
+        return []
+    ranked = [(len(re.findall(pattern, prompt, re.I)), name, example) for name, pattern, example in API_CARDS]
+    ranked.sort(key=lambda card: -card[0])
+    return [{"id": name, "example": example, "source": API_SOURCE}
+            for count, name, example in ranked[:2] if count]

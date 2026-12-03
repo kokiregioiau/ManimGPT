@@ -1,8 +1,70 @@
 """Measure time from actual frames rather than from isolated screenshots."""
 
 from pathlib import Path
+from time import perf_counter
 
 MIN_DARK_SECONDS = 1.0
+MIN_FROZEN_SECONDS = 0.5
+
+
+def decode_metadata(path: Path) -> dict:
+    """Decode all frames and record the observable video profile and playback check cost."""
+    import av
+
+    started = perf_counter()
+    try:
+        with av.open(str(path)) as container:
+            if not container.streams.video:
+                raise ValueError("The render has no video stream.")
+            stream = container.streams.video[0]
+            frames = sum(1 for _ in container.decode(stream))
+            nominal_rate = stream.base_rate or stream.average_rate
+            if not frames or not nominal_rate:
+                raise ValueError("The render has no decodable frames or frame rate.")
+            return {"frames": frames, "width": stream.width, "height": stream.height,
+                    "fps": float(nominal_rate),
+                    "average_fps": float(stream.average_rate) if stream.average_rate else None,
+                    "seconds": perf_counter() - started}
+    except av.error.FFmpegError as exc:
+        raise ValueError(f"The rendered video failed to decode. {exc}") from exc
+
+
+class MotionTimeline:
+    """Track repeated pixels only during transitions expected to show motion."""
+
+    def __init__(self):
+        self.spans = []
+        self.previous = None
+        self.started = None
+        self.step = None
+        self.end = 0.0
+
+    def _close(self):
+        span = None
+        if self.started is not None and self.end - self.started >= MIN_FROZEN_SECONDS - 1e-7:
+            span = {"step": self.step, "start_s": round(self.started, 4), "end_s": round(self.end, 4)}
+            if len(self.spans) < 100:
+                self.spans.append(span)
+        self.started = None
+        return span
+
+    def observe(self, pixels, start, end, step=None):
+        if step is None:
+            span = self._close()
+            self.previous = self.step = None
+            return span
+        dy, dx = max(1, pixels.shape[0] // 90), max(1, pixels.shape[1] // 160)
+        signature = pixels[::dy, ::dx].tobytes()
+        span = None
+        if self.step != step or self.previous != signature:
+            span = self._close()
+            self.started = start
+        self.previous, self.step, self.end = signature, step, end
+        return span
+
+    def result(self):
+        self._close()
+        return list(self.spans)
 
 
 class DarkTimeline:

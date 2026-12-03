@@ -57,13 +57,19 @@ All listed inference weights are included in `models/`. After cloning with Git L
 
 Open **Actions → Hosted ManimGPT → Run workflow** on the default branch. The workflow runs on GitHub's standard `windows-2025` CPU runner. It needs no API key and does not use your computer's RAM. [GitHub runner sizes](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
-1. Choose **generate**, enter a scene prompt, and select a model. Start with **`coder-3b` (Q4_K_M)** and the **long** budget (8,192 context tokens, up to 3,072 output tokens). The **standard** budget uses 4,096 context tokens and up to 1,536 output tokens.
+1. Choose **generate**, enter a scene prompt, and select a model. Start with **`coder-3b` (Q4_K_M)** and the **standard** budget (4,096 context tokens, up to 1,536 output tokens for Python). The **long** budget uses 8,192 context tokens and up to 3,072 output tokens. Select **storyboard** for a checked vector addition or calculus plan, or **python_grounded** for a Python draft with relevant pinned API examples.
 2. Download **manim-draft** and review `scene.py`. The job summary lists the generation run ID, scene class, and source SHA-256.
-3. Run the workflow again with **render** and enter those three values. Choose **preview** (426×240) or **720p**. The **manim-render** artifact contains the MP4, rendered frames, and diagnostics. Changing the approved source fails the hash check.
+3. Run the workflow again with **render** and enter those three values. Choose **layout** (640×360 at 12 fps) to inspect the scene and its findings. Use **720p** at 24 fps for the final video. **Preview** at 426×240 is also available. The **manim-render** artifact contains the MP4, rendered frames, and diagnostics. Changing the approved source fails the hash check.
+
+Try `Show planar vector addition for u=(2,1) and v=(1,2).` in storyboard mode. With **auto**, the model can choose an approach. Override it with **head to tail**, **parallelogram**, or **two routes** using the storyboard approach input. The draft artifact includes the mathematical plan, editable Python, and source lines for each beat. **Smoke** runs a checked sample through LaTeX and the renderer without a model.
+
+For a checked storyboard layout render, enable **repair_layout** to try one equation placement correction when the preview detects clipping or a collision. If verified, the preview job publishes a revised **manim-draft** and its new approval hash. Review the change, then use the preview job's run ID, revised hash, and scene class for the final render. **storyboard-controls** checks an intentional hold, a deliberately frozen moving beat, a clipping repair, and a playable scene with a mathematically wrong resultant vector. In Studio, **Remember verified correction** applies a measured equation placement rule to later vector drafts after confirmation. The repair comparison lets you disable or re-enable the rule.
 
 Use **compare** to run the same three prompts on Q2_K, Q3_K_M, and Q4_K_M. Each job reports peak model RAM, minimum available runner RAM, decode throughput, and static checks. Compare mode allows two minutes per prompt and reports partial results if a model times out. A separate job renders a trusted LaTeX fixture and decodes the MP4. Static checks cover Python syntax and scene structure. Review the math, behavior, and visual layout before release. Maintainers can run this comparison for a same-repository PR by adding the `hosted-benchmark` label.
 
 The workflow downloads one pinned, already quantized GGUF per inference job from upstream and caches it by SHA-256. The checkout skips Git LFS downloads. The hosted render job needs no model. Prompts and run output in this public repository can be visible to others, and artifacts expire after seven days. The workflow is a batch tool. Each job gets a fresh runner, so use the desktop Studio for an interactive session.
+
+See the [24-prompt hosted evaluation](docs/hosted-storyboard-results.md) for measured coverage, failure rates, and token and runner costs. The [benchmark guide](docs/hosted-storyboard.md) describes how to reproduce the four conditions.
 
 ### Coding tasks
 

@@ -271,7 +271,11 @@ def start_job(project: Path, jobs: Jobs, body: dict) -> Job:
             raise ManimGPTError("Enter a scene prompt.")
         variant = body.get("variant") if body.get("variant") in {"baseline", "improved", "verified", "composed"} else "improved"
         model = body.get("model") or None
-        local = local_scene_plan(prompt, variant) is not None
+        approach = body.get("storyboard_approach")
+        if approach is not None and (variant != "composed" or approach not in
+                                     ("head_to_tail", "parallelogram", "two_routes")):
+            raise ManimGPTError("Choose a supported vector storyboard approach in Composed mode.")
+        local = local_scene_plan(prompt, variant, storyboard_approach=approach) is not None
 
         def work(job: Job):
             with job.mutex:
@@ -289,7 +293,7 @@ def start_job(project: Path, jobs: Jobs, body: dict) -> Job:
                     job.run = run.name
 
             result = generate_scene(project, prompt, model, variant, on_fragment=on_fragment, on_run=on_run,
-                                    budget=body.get("budget", "standard"))
+                                    budget=body.get("budget", "standard"), storyboard_approach=approach)
             result.pop("reply", None)
             return {"run": Path(result["run"]).name, "passed": result["passed"]}
 
