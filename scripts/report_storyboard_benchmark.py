@@ -128,7 +128,9 @@ def metrics(suite, rows, reviews, overhead=None):
         passed = [row["status"] == "rendered" and right is True and defect is False
                   for row, right, defect in zip(group, math, visual)]
         accepted = sum(passed)
-        tokens = sum((row.get("input_tokens") or 0) + (row.get("output_tokens") or 0) for row in group)
+        input_tokens = sum(row.get("input_tokens") or 0 for row in group)
+        output_tokens = sum(row.get("output_tokens") or 0 for row in group)
+        tokens = input_tokens + output_tokens
         unknown = sum(row.get("output_tokens") is None and row.get("elapsed_seconds") is not None for row in group)
         seconds = sum(direct_seconds(row) for row in group)
         total = seconds + overhead[condition] if overhead is not None else None
@@ -136,6 +138,8 @@ def metrics(suite, rows, reviews, overhead=None):
                  if review is not None and review["teaching_clarity"] is not None]
         memory = [row[key] for row in group for key in ("peak_inference_bytes", "peak_render_bytes")
                   if row.get(key) is not None]
+        accepted_memory = [row[key] for row, passed_trial in zip(group, passed) if passed_trial
+                           for key in ("peak_inference_bytes", "peak_render_bytes") if row.get(key) is not None]
         results[condition] = {
             "planned": len(suite["cases"]), "collected": len(group),
             "statuses": dict(Counter(row["status"] for row in group)),
@@ -150,12 +154,14 @@ def metrics(suite, rows, reviews, overhead=None):
                                  for right, row, defect, measure in zip(math, group, visual, measured_issues)),
             "acceptable_with_available_evidence": accepted,
             "teaching_review_count": len(clear), "teaching_clarity_mean": sum(clear) / len(clear) if clear else None,
-            "known_tokens": tokens, "trials_with_unknown_output_tokens": unknown,
+            "known_input_tokens": input_tokens, "known_output_tokens": output_tokens, "known_tokens": tokens,
+            "trials_with_unknown_output_tokens": unknown,
             "tokens_per_accepted": tokens / accepted if accepted and not unknown else None,
             "measured_request_and_render_seconds": seconds,
             "runner_seconds_including_allocated_overhead": total,
             "runner_seconds_per_accepted": total / accepted if accepted and total is not None else None,
             "peak_tracked_process_mib": max(memory) / 2**20 if memory else None,
+            "peak_tracked_process_mib_on_accepted_trials": max(accepted_memory) / 2**20 if accepted_memory else None,
         }
     return results
 

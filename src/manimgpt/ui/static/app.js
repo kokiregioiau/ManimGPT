@@ -806,8 +806,8 @@ function localReviewView(p) {
       ${manual && issue.severity === 'high' ? `<button class="btn" aria-pressed="${Boolean(p.dismissed[issue.id])}" data-act="visual-dismiss" data-arg="${esc(issue.id)}">${p.dismissed[issue.id] ? 'False finding marked' : 'Mark as false finding'}</button>` : ''}
     </div></div>`).join('')}
     ${compare ? `<div class="vision-review-head">${thumbnail(compare.before_media, compare.before_time == null ? 'Before' : `Before · ${seconds(compare.before_time)} s`)}${thumbnail(compare.after_media, compare.after_time == null ? 'After' : `After · ${seconds(compare.after_time)} s`)}</div>
-      ${compare.offset != null && canRemember ? `<button class="btn" data-act="visual-confirm" ${p.visualPending || p.rule ? 'disabled' : ''}>${p.rule ? 'Correction remembered' : 'Remember verified correction'}</button>` : ''}
-      ${p.rule?.enabled ? '<button class="btn" data-act="visual-disable">Disable rule</button>' : ''}` : ''}
+      ${compare.offset != null && canRemember && !p.rule ? `<button class="btn" data-act="visual-confirm" ${p.visualPending ? 'disabled' : ''}>Remember verified correction</button>` : ''}
+      ${p.rule ? `<button class="btn" data-act="visual-toggle" ${p.visualPending ? 'disabled' : ''}>${p.rule.enabled ? 'Disable remembered rule' : 'Enable remembered rule'}</button>` : ''}` : ''}
     ${manual ? `<label for="visualReason">Manual review and reasons for dismissals</label>
       <textarea id="visualReason" data-input="visual-reason" maxlength="1000">${esc(p.visualReason || '')}</textarea>
       <button class="btn" data-act="visual-release" ${p.visualPending ? 'disabled' : ''}>Confirm final clip</button>` : ''}
@@ -1614,7 +1614,8 @@ const ACT = {
     dismissed: Object.keys(S.player.dismissed).filter(id => S.player.dismissed[id]) },
   (result, p) => { p.release = result.release_status; }),
   'visual-confirm': () => visualAction('confirm', {}, (result, p) => { p.rule = result; }),
-  'visual-disable': () => visualAction('rule', { id: S.player.rule.id, enabled: false }, (result, p) => { p.rule = result; }),
+  'visual-toggle': () => visualAction('rule', { id: S.player.rule.id, enabled: !S.player.rule.enabled },
+    (result, p) => { p.rule = result; }),
   'visual-disable-applied': async id => {
     const chat = S.chat;
     try {

@@ -100,6 +100,8 @@ class VisualWorkflowTests(unittest.TestCase):
 
             set_rule_enabled(project, rule["id"], False)
             self.assertEqual(learned_layout(project, "vector_addition"), ({}, []))
+            self.assertEqual(set_rule_enabled(project, rule["id"], True), rule)
+            self.assertEqual(learned_layout(project, "vector_addition")[0], {"label_equation": "right"})
             new_frame.write_bytes(b"frame changed after verification")
             with self.assertRaisesRegex(ManimGPTError, "must resolve"):
                 confirm_repair(project, "render-after")
