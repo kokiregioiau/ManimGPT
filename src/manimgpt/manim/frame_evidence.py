@@ -1,9 +1,29 @@
 """Measure time from actual frames rather than from isolated screenshots."""
 
 from pathlib import Path
+from time import perf_counter
 
 MIN_DARK_SECONDS = 1.0
 MIN_FROZEN_SECONDS = 0.5
+
+
+def decode_metadata(path: Path) -> dict:
+    """Decode all frames and record the observable video profile and playback check cost."""
+    import av
+
+    started = perf_counter()
+    try:
+        with av.open(str(path)) as container:
+            if not container.streams.video:
+                raise ValueError("The render has no video stream.")
+            stream = container.streams.video[0]
+            frames = sum(1 for _ in container.decode(stream))
+            if not frames or not stream.average_rate:
+                raise ValueError("The render has no decodable frames or frame rate.")
+            return {"frames": frames, "width": stream.width, "height": stream.height,
+                    "fps": float(stream.average_rate), "seconds": perf_counter() - started}
+    except av.error.FFmpegError as exc:
+        raise ValueError(f"The rendered video failed to decode. {exc}") from exc
 
 
 class MotionTimeline:

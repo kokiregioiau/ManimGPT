@@ -113,7 +113,8 @@ def render_sources(fixtures: list[dict], group: str, manim_version: str, run: Pa
                     report["memory"] = watch.end()
                 report["exit_code"] = process.returncode
                 if latex.requests:
-                    report["latex"] = {"requests": latex.requests, "compiled": latex.compiled, "cache_hits": latex.cached}
+                    report["latex"] = {"requests": latex.requests, "compiled": latex.compiled, "cache_hits": latex.cached,
+                                       "service_seconds": latex.service_seconds, "compile_seconds": latex.compile_seconds}
 
         expected = {fixture["id"] for fixture in fixtures}
         results = temp / "results.jsonl"

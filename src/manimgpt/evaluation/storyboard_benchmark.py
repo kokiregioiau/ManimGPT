@@ -15,6 +15,7 @@ from manimgpt.evaluation.benchmark import run_directory
 from manimgpt.evaluation.suite import read_suite
 from manimgpt.hardware.monitor import MemoryPolicy
 from manimgpt.manim import composed, vector_storyboard
+from manimgpt.manim.frame_evidence import decode_metadata
 from manimgpt.manim.generator import CODE_SAMPLING_ARGS
 from manimgpt.manim.storyboard_repair import repair_vector_preview
 from manimgpt.manim.syntax_check import inspect_source
@@ -216,9 +217,19 @@ def _describe_video(project, result, seconds, math_ok):
     report = json.loads((run / "report.json").read_bytes())
     worker = report["worker"]
     video = result["render"].get("video")
+    played, error, decoded = result["passed"], result.get("error"), None
+    if played:
+        started = perf_counter()
+        try:
+            decoded = decode_metadata(Path(video))
+            if (decoded["width"], decoded["height"], decoded["fps"]) != (640, 360, 12):
+                raise ValueError("The MP4 does not match the 640×360, 12 fps trial profile.")
+        except (OSError, TypeError, ValueError) as exc:
+            played, error = False, str(exc)
+        seconds += perf_counter() - started
     serious = [issue["kind"] for issue in audit["issues"] if issue["severity"] == "high"]
-    return {"status": "rendered" if result["passed"] else "render_failed",
-            "error": result.get("error"), "render_seconds": seconds,
+    return {"status": "rendered" if played else "render_failed",
+            "error": error, "render_seconds": seconds, "decoded_video": decoded,
             "worker_seconds": worker.get("seconds"), "latex": worker.get("latex"),
             "peak_render_bytes": worker.get("memory", {}).get("peak_backend_working_set_bytes"),
             "run": run.relative_to(project).as_posix(),
@@ -226,7 +237,7 @@ def _describe_video(project, result, seconds, math_ok):
             "video_sha256": report.get("video_sha256"), "audit": audit["status"], "coverage": audit["coverage"],
             "serious_defects": serious, "math_correct": (math_ok and not any(name in {"math_label", "math_endpoint"}
                                                                               for name in serious)
-                                                       if math_ok is not None and result["passed"] else None)}
+                                                       if math_ok is not None and played else None)}
 
 
 def _render_row(project, folder, case, row, approvals):
@@ -262,7 +273,7 @@ def _render_row(project, folder, case, row, approvals):
 
 
 def _repair_row(project, metrics, result, stage):
-    if result is None or not result["passed"]:
+    if result is None or metrics["status"] != "rendered":
         return metrics | {"repair": "not_attempted"}
     started = perf_counter()
     evidence = repair_vector_preview(project, stage, result)
@@ -275,8 +286,9 @@ def _repair_row(project, metrics, result, stage):
                "run": str(run), "render": case, "visual_review": report["visual_review"],
                "error": report["worker"]["error"] or case.get("error")}
     repaired = _describe_video(project, revised, perf_counter() - started, metrics["math_correct"])
-    chosen = repaired if evidence["status"] == "verified" else metrics
-    return chosen | {"repair": evidence["status"], "repair_run": repaired["run"],
+    verified = evidence["status"] == "verified" and repaired["status"] == "rendered"
+    chosen = repaired if verified else metrics
+    return chosen | {"repair": "verified" if verified else "unresolved", "repair_run": repaired["run"],
                      "render_seconds": metrics["render_seconds"] + repaired["render_seconds"],
                      "peak_render_bytes": max(metrics["peak_render_bytes"] or 0, repaired["peak_render_bytes"] or 0)}
 

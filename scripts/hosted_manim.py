@@ -16,8 +16,9 @@ from xml.etree import ElementTree
 
 from fetch import fetch_backend
 from manimgpt.config import ManimGPTError, load_config, write_json
-from manimgpt.evaluation.benchmark import benchmark
+from manimgpt.evaluation.benchmark import benchmark, run_directory
 from manimgpt.hardware.monitor import MIB, MemoryPolicy
+from manimgpt.manim.frame_evidence import decode_metadata
 from manimgpt.manim.latex import _compile, validate_formula
 from manimgpt.models.loader import GENERATION_BUDGETS, Settings
 from manimgpt.models.registry import registry
@@ -162,28 +163,43 @@ def tex_preflight() -> None:
     summary(f"LaTeX preflight passed with a fraction and nested matrix ({perf_counter() - started:.2f} s).")
 
 
-def render(smoke: bool, quality: str) -> int:
-    import av
+def stage_reviewed_draft(project: Path, digest: str) -> Path:
+    incoming = project / "hosted-draft"
+    source = (incoming / "scene.py").read_bytes()
+    if sha256(source).hexdigest() != digest:
+        raise ManimGPTError("The downloaded draft changed after approval. Supply the reviewed SHA-256.")
+    record = json.loads((incoming / "generation.json").read_bytes())
+    if not isinstance(record, dict) or record.get("source_sha256") != digest:
+        raise ManimGPTError("The downloaded metadata does not match the reviewed scene.")
+    run = run_directory(project, "generate")
+    (run / "scene.py").write_bytes(source)
+    # A new runner cannot re-open the previous job's local comparison. The
+    # archived evidence stays with that run and the current approval still binds the bytes.
+    record.pop("visual_repair", None)
+    write_json(run / "generation.json", record)
+    return run
 
+
+def render(smoke: bool, quality: str) -> int:
     if smoke:
         draft = generate_scene(PROJECT, "Reflect point (1/3, 4) across the x-axis.", variant="verified")
         run = Path(draft["run"])
         scene_class, = draft["checks"]["scene_classes"]
         digest = draft["source_sha256"]
     else:
-        run = PROJECT / "hosted-draft"
         scene_class = os.environ["MANIM_SCENE"]
         digest = os.environ["MANIM_SHA256"]
+        run = stage_reviewed_draft(PROJECT, digest)
     result = render_approved(PROJECT, run, digest, scene_class, quality=quality, reuse_checked=False)
-    write_json(PROJECT / "runs" / "hosted-render-result.json", result)
+    result_path = PROJECT / "runs" / "hosted-render-result.json"
+    write_json(result_path, result)
     if not result["passed"]:
         raise ManimGPTError(result["error"] or "Manim render failed.")
     video = Path(result["render"]["video"])
-    with av.open(str(video)) as container:
-        frame_count = sum(1 for _ in container.decode(video=0))
-    if not frame_count:
-        raise ManimGPTError("The rendered video had no decodable frames.")
-    summary(f"Rendered and decoded **{video.name}** ({video.stat().st_size:,} bytes, {frame_count} frames).")
+    metadata = decode_metadata(video)
+    write_json(result_path, result | {"decoded_video": metadata})
+    summary(f"Rendered **{video.name}** ({video.stat().st_size:,} bytes). Decoded {metadata['frames']} frames "
+            f"at {metadata['fps']:g} fps in {metadata['seconds']:.2f} s.")
     if quality == "layout" and not smoke and os.environ.get("MANIM_REPAIR_LAYOUT") == "true":
         from manimgpt.manim.storyboard_repair import repair_vector_preview
 
@@ -238,6 +254,10 @@ def main() -> int:
             if not result["passed"]:
                 raise ManimGPTError("Storyboard controls failed. See the uploaded report and renders.")
             summary("Storyboard controls passed: planned hold accepted, clipping repaired, frozen motion and wrong math detected.")
+            control = result["clipping_draft"]
+            export_draft(Path(control["run"]), PROJECT / "hosted-revision")
+            summary("The **manim-draft** artifact contains the deliberately clipped control. "
+                    f"To replay the hosted layout repair, approve `VectorAdditionScene` with SHA-256 `{control['source_sha256']}`.")
         else:
             return render(args.task == "smoke", args.quality)
     except (ManimGPTError, OSError, ValueError, subprocess.SubprocessError) as exc:

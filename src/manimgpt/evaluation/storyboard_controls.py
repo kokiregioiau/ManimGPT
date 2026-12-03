@@ -63,6 +63,7 @@ def run_storyboard_controls(project: Path) -> dict:
     result = {"passed": bool(clean_ok and repair and repair["status"] == "verified"
                              and all(control["detected"] for control in controls.values())),
               "clean_intentional_hold": {"passed": clean_ok, "run": clean_result["run"]},
+              "clipping_draft": {"run": clipped["run"], "source_sha256": clipped["source_sha256"]},
               "equation_clipping_repair": repair, **controls}
     write_json(project / "runs" / "storyboard-controls.json", result)
     return result

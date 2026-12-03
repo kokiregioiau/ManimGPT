@@ -167,7 +167,7 @@ def make_blind_sample(suite, rows, destination):
     case_index = {case["id"]: case for case in suite["cases"]}
     for (case_id, condition), row in sorted(rows.items()):
         digest = row.get("video_sha256")
-        if not digest or (case_id, digest) in seen:
+        if row["status"] != "rendered" or not digest or (case_id, digest) in seen:
             continue
         relative = PurePosixPath(row["video"])
         if relative.is_absolute() or ".." in relative.parts or relative.parts[:1] != ("runs",):

@@ -221,8 +221,8 @@ jobs:
             runs/storyboard-controls.json
             runs/paired-results-*/
           retention-days: 7
-      - name: Upload a verified revised draft when available
-        if: inputs.repair_layout
+      - name: Upload a draft for a follow-up render
+        if: inputs.repair_layout || inputs.task == 'storyboard-controls'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: manim-draft
