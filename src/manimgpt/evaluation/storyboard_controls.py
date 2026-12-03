@@ -46,8 +46,8 @@ def run_storyboard_controls(project: Path) -> dict:
     manim = load_config(project, "inference")["manim_version"]
     policy = MemoryPolicy(**load_config(project, "memory"))
     controls = {}
-    for name, source, kind, role in (("wrong_math_rendered", wrong, "math_endpoint", "result"),
-                                     ("frozen_motion_rendered", frozen, "frozen_motion", "v_copy")):
+    for name, source, kinds, role in (("wrong_math_rendered", wrong, ("math_endpoint",), "result"),
+                                      ("frozen_motion_rendered", frozen, ("frozen_motion", "missing_motion"), "v_copy")):
         run = run_directory(project, "render")
         write_text(run / f"{name}.py", source)
         fixture = {"id": name, "source": source, "scene_class": "VectorAdditionScene",
@@ -55,10 +55,11 @@ def run_storyboard_controls(project: Path) -> dict:
         with heavy_work_lock(project, f"storyboard {name} control"):
             worker = render_sources([fixture], name, manim, run, settings, policy)
         case = worker["cases"][0]
-        evidence = next((issue for issue in case.get("visual_review", {}).get("issues", ())
-                         if issue["kind"] == kind and role in issue["objects"] and issue.get("frame") is not None), None)
-        controls[name] = {"detected": case["status"] == "passed" and evidence is not None,
-                          "finding": evidence, "run": str(run)}
+        findings = {issue["kind"]: issue for issue in case.get("visual_review", {}).get("issues", ())
+                    if issue["kind"] in kinds and role in issue["objects"] and issue.get("frame") is not None
+                    and issue.get("intervals") and issue.get("source")}
+        controls[name] = {"detected": case["status"] == "passed" and len(findings) == len(kinds),
+                          "finding": findings.get(kinds[0]), "findings": findings, "run": str(run)}
         write_json(run / "report.json", worker)
     result = {"passed": bool(clean_ok and repair and repair["status"] == "verified"
                              and all(control["detected"] for control in controls.values())),

@@ -10,7 +10,7 @@ if __package__:
 else:  # Loaded by the isolated Windows render worker.
     from frame_evidence import DarkTimeline, MIN_DARK_SECONDS, MotionTimeline
 
-AUDIT_VERSION = "visual-v5"
+AUDIT_VERSION = "visual-v6"
 MIN_PAINT_OPACITY = 0.20
 
 
@@ -65,6 +65,7 @@ class FrameReview:
         self.next_label_id = 1
         self.active_issues = set()
         self.motion = {}
+        self.motion_beats = {}
         self.first_visible_labels = {}
         self.comparison_at = comparison_at
         self.comparison_frame = None
@@ -180,6 +181,12 @@ class FrameReview:
             if dark_start not in self.dark_frames:
                 self.dark_frames[dark_start] = self.save_frame(frame, timestamp, step, 24)
         expected_motion = self.contract.get("motion", {}).get(step)
+        if expected_motion:
+            span = self.motion_beats.get(step)
+            if span is None:
+                span = {"start_s": timestamp, "frame": self.save_frame(frame, timestamp, step, 24)}
+                self.motion_beats[step] = span
+            span["end_s"] = round(end, 4)
         if expected_motion or self.motion_timeline.step:
             watching = bool(expected_motion) and not stable
             span = self.motion_timeline.observe(frame, start, end, step if watching else None)
@@ -235,7 +242,7 @@ class FrameReview:
                     wanted = camera.points_to_pixel_coords(mob, expected)
                     if np.max(np.abs(seen - wanted)) > max(2, height / 240):
                         add("math_endpoint", (name,), "The rendered vector does not match its checked endpoints.")
-        for role in self.contract.get("motion", {}).get(step, ()):
+        for role in expected_motion or ():
             mob = roles.get(role)
             if mob is None or not (id(mob) in active or any(id(m) in active for m in mob.submobjects)):
                 continue
@@ -302,8 +309,13 @@ class FrameReview:
             for role in roles:
                 measurement = next((item for item in motion if item["step"] == step and item["role"] == role), None)
                 if not measurement or not measurement["moved"]:
+                    beat = self.motion_beats.get(step, {})
+                    interval = {name: beat[name] for name in ("start_s", "end_s")} if beat else None
+                    location = self.contract.get("source_map", {}).get("beats", {}).get(step)
                     issues.append({"id": f"missing_motion-{step}-{role}", "kind": "missing_motion", "severity": "high",
-                                   "objects": [role], "step": step, "timestamp_s": (measurement or {}).get("start_s", 0),
+                                   "objects": [role], "step": step, "timestamp_s": beat.get("start_s", 0),
+                                   "intervals": [interval | {"step": step}] if interval is not None else [],
+                                   "frame": beat.get("frame"), **({"source": location} if location else {}),
                                    "settled": False, "detail": "The expected object movement was not measured."})
         timeline["motion"] = motion
         timeline["frozen_motion"] = self.motion_timeline.result()
