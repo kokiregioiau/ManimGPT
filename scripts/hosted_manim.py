@@ -1,6 +1,7 @@
 """Run bounded ManimGPT tasks on a GitHub-hosted Windows runner."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -10,11 +11,15 @@ from hashlib import sha256
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
+from time import perf_counter
+from xml.etree import ElementTree
 
 from fetch import fetch_backend
 from manimgpt.config import ManimGPTError, load_config, write_json
-from manimgpt.evaluation.benchmark import benchmark
+from manimgpt.evaluation.benchmark import benchmark, run_directory
 from manimgpt.hardware.monitor import MIB, MemoryPolicy
+from manimgpt.manim.frame_evidence import decode_metadata
+from manimgpt.manim.latex import _compile, validate_formula
 from manimgpt.models.loader import GENERATION_BUDGETS, Settings
 from manimgpt.models.registry import registry
 from manimgpt.studio import generate_scene, render_approved
@@ -103,21 +108,37 @@ def compare(name: str, budget: str) -> int:
     return 0
 
 
+def export_draft(run: Path, draft: Path) -> Path:
+    draft.mkdir()
+    for filename in ("scene.py", "generation.json", "scene.raw.txt", "storyboard.json", "session.json"):
+        if (run / filename).is_file():
+            shutil.copyfile(run / filename, draft / filename)
+    return draft
+
+
 def generate(name: str, budget: str) -> int:
     prompt = os.environ["MANIM_PROMPT"]
     if not prompt.strip():
         raise ManimGPTError("Enter a prompt for generate mode.")
-    result = generate_scene(PROJECT, prompt, name, compile_verified=False, budget=budget)
-    run = Path(result["run"])
-    draft = PROJECT / "hosted-draft"
-    draft.mkdir()
-    for filename in ("scene.py", "generation.json", "scene.raw.txt"):
-        if (run / filename).is_file():
-            shutil.copyfile(run / filename, draft / filename)
+    modes = {"storyboard": "composed", "python": "improved", "python_grounded": "grounded"}
+    variant = modes[os.environ.get("MANIM_GENERATION_MODE", "python")]
+    approach = os.environ.get("MANIM_APPROACH", "auto")
+    if approach != "auto" and variant != "composed":
+        raise ManimGPTError("Choose storyboard mode to override its approach.")
+    result = generate_scene(PROJECT, prompt, name, variant, compile_verified=False, budget=budget,
+                            storyboard_approach=approach if approach != "auto" else None)
+    draft = export_draft(Path(result["run"]), PROJECT / "hosted-draft")
     if not result["passed"]:
-        raise ManimGPTError("The draft failed static checks or reached its token limit. See the draft artifact.")
+        reason = result.get("decision", {}).get("reason")
+        raise ManimGPTError(reason or "The draft failed static checks or reached its token limit. See the draft artifact.")
     digest = sha256((draft / "scene.py").read_bytes()).hexdigest()
     classes = ", ".join(result["checks"]["scene_classes"])
+    inference = result.get("inference") or {}
+    if inference:
+        summary(f"Generation used {inference['input_tokens']} input and {inference['completion_tokens']} output tokens.")
+    storyboard = result.get("manim_ir") or {}
+    if selected := storyboard.get("approach"):
+        summary(f"Storyboard approach: **{selected.replace('_', ' ')}**.")
     summary(f"Review the Python in the **manim-draft** artifact.\n\n"
             f"Render inputs for this draft\n\n"
             f"- Generation run ID: `{os.environ['GITHUB_RUN_ID']}`\n"
@@ -126,37 +147,81 @@ def generate(name: str, budget: str) -> int:
     return 0
 
 
-def render(smoke: bool, quality: str) -> int:
-    import av
+def tex_preflight() -> None:
+    tools = {name: shutil.which(name) for name in ("latex", "dvisvgm")}
+    for name, executable in tools.items():
+        if executable is None:
+            raise ManimGPTError(f"LaTeX preflight could not find {name}.")
+    expression = r"\begin{aligned} A &= \begin{pmatrix}1&\frac{1}{2}\\0&1\end{pmatrix}\end{aligned}"
+    validate_formula(expression, "align*")
+    started = perf_counter()
+    with TemporaryDirectory(prefix="manimgpt-tex-check-") as directory:
+        svg = _compile(expression, "align*", directory, tools["latex"], tools["dvisvgm"], 30)
+    document = ElementTree.fromstring(svg)
+    if not any(element.tag.rsplit("}", 1)[-1] == "path" for element in document.iter()):
+        raise ManimGPTError("LaTeX preflight found no glyphs in the converted SVG.")
+    summary(f"LaTeX preflight passed with a fraction and nested matrix ({perf_counter() - started:.2f} s).")
 
+
+def stage_reviewed_draft(project: Path, digest: str) -> Path:
+    incoming = project / "hosted-draft"
+    source = (incoming / "scene.py").read_bytes()
+    if sha256(source).hexdigest() != digest:
+        raise ManimGPTError("The downloaded draft changed after approval. Supply the reviewed SHA-256.")
+    record = json.loads((incoming / "generation.json").read_bytes())
+    if not isinstance(record, dict) or record.get("source_sha256") != digest:
+        raise ManimGPTError("The downloaded metadata does not match the reviewed scene.")
+    run = run_directory(project, "generate")
+    (run / "scene.py").write_bytes(source)
+    # A new runner cannot re-open the previous job's local comparison. The
+    # archived evidence stays with that run and the current approval still binds the bytes.
+    record.pop("visual_repair", None)
+    write_json(run / "generation.json", record)
+    return run
+
+
+def render(smoke: bool, quality: str) -> int:
     if smoke:
         draft = generate_scene(PROJECT, "Reflect point (1/3, 4) across the x-axis.", variant="verified")
         run = Path(draft["run"])
         scene_class, = draft["checks"]["scene_classes"]
         digest = draft["source_sha256"]
     else:
-        run = PROJECT / "hosted-draft"
         scene_class = os.environ["MANIM_SCENE"]
         digest = os.environ["MANIM_SHA256"]
+        run = stage_reviewed_draft(PROJECT, digest)
     result = render_approved(PROJECT, run, digest, scene_class, quality=quality, reuse_checked=False)
-    write_json(PROJECT / "runs" / "hosted-render-result.json", result)
+    result_path = PROJECT / "runs" / "hosted-render-result.json"
+    write_json(result_path, result)
     if not result["passed"]:
         raise ManimGPTError(result["error"] or "Manim render failed.")
     video = Path(result["render"]["video"])
-    with av.open(str(video)) as container:
-        frame_count = sum(1 for _ in container.decode(video=0))
-    if not frame_count:
-        raise ManimGPTError("The rendered video had no decodable frames.")
-    summary(f"Rendered and decoded **{video.name}** ({video.stat().st_size:,} bytes, {frame_count} frames).")
+    metadata = decode_metadata(video)
+    write_json(result_path, result | {"decoded_video": metadata})
+    summary(f"Rendered **{video.name}** ({video.stat().st_size:,} bytes). Decoded {metadata['frames']} frames "
+            f"at {metadata['fps']:g} fps in {metadata['seconds']:.2f} s.")
+    if quality == "layout" and not smoke and os.environ.get("MANIM_REPAIR_LAYOUT") == "true":
+        from manimgpt.manim.storyboard_repair import repair_vector_preview
+
+        evidence = repair_vector_preview(PROJECT, run, result)
+        if evidence and evidence["status"] == "verified":
+            export_draft(Path(evidence["generation_run"]), PROJECT / "hosted-revision")
+            summary(f"Verified layout repair. Review the revised **manim-draft** and use run "
+                    f"`{os.environ['GITHUB_RUN_ID']}`, scene `VectorAdditionScene`, "
+                    f"SHA-256 `{evidence['after']['source_sha256']}` for final rendering.")
+        elif evidence:
+            summary("The layout revision needs further review. See storyboard-repair.json.")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "smoke", "render"))
+    parser.add_argument("task", choices=("model-cache", "fetch", "compare", "generate", "tex-preflight",
+                                         "smoke", "render", "storyboard-controls", "paired-drafts", "paired-render"))
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
     parser.add_argument("--budget", choices=GENERATION_BUDGETS, default="long")
-    parser.add_argument("--quality", choices=("preview", "720p"), default="720p")
+    parser.add_argument("--quality", choices=("preview", "layout", "720p"), default="720p")
+    parser.add_argument("--family", choices=("geometry", "algebra", "calculus", "code-repair"))
     args = parser.parse_args()
     try:
         if args.task == "model-cache":
@@ -167,9 +232,35 @@ def main() -> int:
             return compare(args.model, args.budget)
         elif args.task == "generate":
             return generate(args.model, args.budget)
+        elif args.task == "tex-preflight":
+            tex_preflight()
+        elif args.task == "paired-drafts":
+            from manimgpt.evaluation.storyboard_benchmark import generate_trials
+
+            run, report = generate_trials(PROJECT, args.family, args.model, args.budget)
+            summary(f"Paired {args.family} drafts in {run.name}. {report['counts']}")
+            if report.get("infrastructure_error"):
+                raise ManimGPTError(report["infrastructure_error"])
+        elif args.task == "paired-render":
+            from manimgpt.evaluation.storyboard_benchmark import render_trials
+
+            report = render_trials(PROJECT, PROJECT / "paired-input", args.family, os.environ["GENERATION_RUN"],
+                                   json.loads(os.environ.get("MANIM_BATCH_APPROVALS") or "{}"))
+            summary(f"Recorded {len(report['rows'])} outcomes across all four conditions for {args.family}.")
+        elif args.task == "storyboard-controls":
+            from manimgpt.evaluation.storyboard_controls import run_storyboard_controls
+
+            result = run_storyboard_controls(PROJECT)
+            if not result["passed"]:
+                raise ManimGPTError("Storyboard controls failed. See the uploaded report and renders.")
+            summary("Storyboard controls passed: planned hold accepted, clipping repaired, frozen motion and wrong math detected.")
+            control = result["clipping_draft"]
+            export_draft(Path(control["run"]), PROJECT / "hosted-revision")
+            summary("The **manim-draft** artifact contains the deliberately clipped control. "
+                    f"To replay the hosted layout repair, approve `VectorAdditionScene` with SHA-256 `{control['source_sha256']}`.")
         else:
             return render(args.task == "smoke", args.quality)
-    except (ManimGPTError, OSError, subprocess.CalledProcessError) as exc:
+    except (ManimGPTError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Hosted ManimGPT: {exc}", file=sys.stderr)
         return 1
     return 0

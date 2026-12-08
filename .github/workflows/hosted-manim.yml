@@ -8,7 +8,7 @@ on:
       task:
         description: Task to run
         type: choice
-        options: [compare, generate, render]
+        options: [compare, generate, render, smoke, storyboard-controls, paired-drafts, paired-render]
         default: generate
       model:
         description: 3B model for generation (compare uses all three)
@@ -19,12 +19,22 @@ on:
         description: Generation budget
         type: choice
         options: [long, standard]
-        default: long
+        default: standard
+      generation_mode:
+        description: Python draft or checked storyboard (generate only)
+        type: choice
+        options: [python, python_grounded, storyboard]
+        default: python
+      storyboard_approach:
+        description: Optional presentation override for two vectors
+        type: choice
+        options: [auto, head_to_tail, parallelogram, two_routes]
+        default: auto
       prompt:
         description: Public scene prompt (generate only)
         type: string
       generation_run:
-        description: Generate workflow run ID (render only)
+        description: Source workflow run ID (render or paired-render)
         type: string
       scene:
         description: Reviewed Python class name (render only)
@@ -35,11 +45,27 @@ on:
       quality:
         description: Video quality
         type: choice
-        options: [720p, preview]
+        options: [720p, layout, preview]
         default: 720p
+      repair_layout:
+        description: Try one measured correction for a checked storyboard layout
+        type: boolean
+        default: false
+      benchmark_family:
+        description: Held-out suite shard (paired evaluation only)
+        type: choice
+        options: [all, geometry, algebra, calculus, code-repair]
+        default: all
+      batch_approvals:
+        description: JSON map from case/condition to approved sha256 and scene (paired-render)
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: hosted-manim-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GIT_LFS_SKIP_SMUDGE: '1'
@@ -48,19 +74,22 @@ env:
 jobs:
   inference:
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.task != 'render') ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.task == 'compare' || inputs.task == 'generate' || inputs.task == 'paired-drafts')) ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'hosted-benchmark'))
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(inputs.task == 'generate' && format('["{0}"]', inputs.model) || '["coder-3b","coder-3b-q3","coder-3b-q2"]') }}
+        model: ${{ fromJSON(inputs.task == 'generate' && format('["{0}"]', inputs.model) || inputs.task == 'paired-drafts' && '["coder-3b"]' || '["coder-3b","coder-3b-q3","coder-3b-q2"]') }}
+        family: ${{ fromJSON(inputs.task == 'paired-drafts' && (inputs.benchmark_family == 'all' && '["geometry","algebra","calculus","code-repair"]' || format('["{0}"]', inputs.benchmark_family)) || '["all"]') }}
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: ${{ inputs.task == 'paired-drafts' && 70 || 25 }}
     env:
       MANIM_MODEL: ${{ matrix.model }}
       MANIM_BUDGET: ${{ inputs.budget || 'long' }}
+      MANIM_FAMILY: ${{ matrix.family }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,13 +109,24 @@ jobs:
       - name: Fetch pinned CPU runtime and weights
         run: uv run --no-sync python scripts/hosted_manim.py fetch --model $env:MANIM_MODEL
       - name: Compare quantization
-        if: inputs.task != 'generate'
+        if: github.event_name == 'pull_request' || inputs.task == 'compare'
         run: uv run --no-sync python scripts/hosted_manim.py compare --model $env:MANIM_MODEL --budget $env:MANIM_BUDGET
       - name: Generate scene draft
         if: inputs.task == 'generate'
         env:
           MANIM_PROMPT: ${{ inputs.prompt }}
+          MANIM_GENERATION_MODE: ${{ inputs.generation_mode || 'python' }}
+          MANIM_APPROACH: ${{ inputs.storyboard_approach || 'auto' }}
         run: uv run --no-sync python scripts/hosted_manim.py generate --model $env:MANIM_MODEL --budget $env:MANIM_BUDGET
+      - name: Generate paired drafts in a shared session
+        if: inputs.task == 'paired-drafts'
+        run: uv run --no-sync python scripts/hosted_manim.py paired-drafts --model $env:MANIM_MODEL --budget $env:MANIM_BUDGET --family $env:MANIM_FAMILY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && inputs.task == 'paired-drafts'
+        with:
+          name: paired-drafts-${{ matrix.family }}
+          path: runs/paired-drafts-*/
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always() && inputs.task == 'generate'
         with:
@@ -94,7 +134,7 @@ jobs:
           path: hosted-draft/
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always() && inputs.task != 'generate'
+        if: always() && (github.event_name == 'pull_request' || inputs.task == 'compare')
         with:
           name: benchmark-${{ matrix.model }}
           path: runs/bench-*/
@@ -102,12 +142,12 @@ jobs:
 
   render:
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.task != 'generate') ||
+      (github.event_name == 'workflow_dispatch' && inputs.task != 'generate' && inputs.task != 'paired-drafts') ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'hosted-benchmark'))
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.task == 'paired-render' && 70 || 20 }}
     permissions:
       actions: read
       contents: read
@@ -130,19 +170,47 @@ jobs:
               throw 'Supply a numeric run ID, a scene class and the reviewed SHA-256.'
           }
           gh run download $env:GENERATION_RUN --repo $env:GITHUB_REPOSITORY --name manim-draft --dir hosted-draft
+      - name: Get the paired draft shard
+        if: inputs.task == 'paired-render'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GENERATION_RUN: ${{ inputs.generation_run }}
+          MANIM_FAMILY: ${{ inputs.benchmark_family }}
+        run: |
+          if ($env:GENERATION_RUN -cnotmatch '^[0-9]+$' -or
+              $env:MANIM_FAMILY -cnotmatch '^(geometry|algebra|calculus|code-repair)$') {
+              throw 'Supply a draft run ID and one specific benchmark family.'
+          }
+          gh run download $env:GENERATION_RUN --repo $env:GITHUB_REPOSITORY --name "paired-drafts-$env:MANIM_FAMILY" --dir paired-input
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: '0.11.6'
       - run: uv sync --locked --python 3.14 --extra manim
+      - name: Restore pinned LaTeX distribution files
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/ManimGPT-tex-cache
+          key: manimgpt-tex-windows-2025-${{ runner.arch }}-${{ hashFiles('configs/hosted-tex.json') }}
       - name: Install the LaTeX toolchain
         run: ./scripts/setup_hosted_tex.ps1
+      - name: Preflight LaTeX and SVG conversion
+        run: uv run --no-sync python scripts/hosted_manim.py tex-preflight
       - name: Render and decode MP4
+        if: inputs.task != 'paired-render'
         env:
           MANIM_SCENE: ${{ inputs.scene }}
           MANIM_SHA256: ${{ inputs.source_sha256 }}
           MANIM_QUALITY: ${{ inputs.quality || '720p' }}
-          MANIM_STAGE: ${{ inputs.task == 'render' && 'render' || 'smoke' }}
+          MANIM_STAGE: ${{ inputs.task == 'render' && 'render' || inputs.task == 'storyboard-controls' && 'storyboard-controls' || 'smoke' }}
+          MANIM_REPAIR_LAYOUT: ${{ inputs.repair_layout }}
         run: uv run --no-sync python scripts/hosted_manim.py $env:MANIM_STAGE --quality $env:MANIM_QUALITY
+      - name: Render approved paired trials and measure repairs
+        if: inputs.task == 'paired-render'
+        env:
+          GENERATION_RUN: ${{ inputs.generation_run }}
+          MANIM_FAMILY: ${{ inputs.benchmark_family }}
+          MANIM_BATCH_APPROVALS: ${{ inputs.batch_approvals }}
+        run: uv run --no-sync python scripts/hosted_manim.py paired-render --family $env:MANIM_FAMILY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -150,4 +218,14 @@ jobs:
           path: |
             runs/render-*/
             runs/hosted-render-result.json
+            runs/storyboard-controls.json
+            runs/paired-results-*/
+          retention-days: 7
+      - name: Upload a draft for a follow-up render
+        if: inputs.repair_layout || inputs.task == 'storyboard-controls'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: manim-draft
+          path: hosted-revision/
+          if-no-files-found: ignore
           retention-days: 7

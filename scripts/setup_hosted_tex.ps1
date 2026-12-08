@@ -1,28 +1,54 @@
 $ErrorActionPreference = 'Stop'
-
-# Official Basic MiKTeX installer. Use a new runner-local installation for reproducibility.
-$installer = Join-Path $env:RUNNER_TEMP 'basic-miktex-25.12-x64.exe'
+$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../configs/hosted-tex.json') -Raw | ConvertFrom-Json
+$cache = Join-Path $env:RUNNER_TEMP 'ManimGPT-tex-cache'
 $install = Join-Path $env:RUNNER_TEMP 'MiKTeX'
-$mirror = 'https://mirrors.mit.edu/CTAN/systems/win32/miktex'
-$url = "$mirror/setup/windows-x64/basic-miktex-25.12-x64.exe"
-curl.exe --fail --silent --show-error --location --retry 3 --max-time 180 --output $installer $url
-if ($LASTEXITCODE) { throw 'MiKTeX download failed.' }
-if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne '14b42dd9f4b4a7813a8bfd69c8f99316c2888cc4ee26f631f397e163d85d6c62') {
-    throw 'MiKTeX installer checksum mismatch.'
+$overlay = Join-Path $env:RUNNER_TEMP 'ManimGPT-tex-overlay'
+New-Item -ItemType Directory -Force -Path $cache, $overlay | Out-Null
+
+function Get-PinnedAsset($asset) {
+    $target = Join-Path $cache $asset.file
+    if ((Test-Path -LiteralPath $target -PathType Leaf) -and
+        (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -eq $asset.sha256) {
+        Write-Host "Verified cached $($asset.file)"
+        return $target
+    }
+    $partial = "$target.partial"
+    try {
+        foreach ($mirror in $manifest.mirrors) {
+            Write-Host "Downloading $($asset.file) from $mirror"
+            curl.exe --fail --silent --show-error --location --retry 2 --retry-max-time 80 --connect-timeout 10 --max-time 45 --output $partial "$mirror/$($asset.path)"
+            if ($LASTEXITCODE -ne 0) { continue }
+            if ((Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash -ne $asset.sha256) {
+                Write-Warning "Checksum mismatch for $($asset.file) from $mirror."
+                continue
+            }
+            Move-Item -LiteralPath $partial -Destination $target -Force
+            return $target
+        }
+        throw "Download or checksum verification failed for $($asset.file)."
+    } finally {
+        if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial }
+    }
 }
-$process = Start-Process -FilePath $installer -ArgumentList @('--unattended', '--private', "--user-install=`"$install`"") -WindowStyle Hidden -Wait -PassThru
+
+$installer = Get-PinnedAsset $manifest.installer
+$preview = Get-PinnedAsset $manifest.preview
+Write-Host 'Installing the verified MiKTeX bundle'
+$process = Start-Process -FilePath $installer -ArgumentList @('--unattended', '--private', "--user-install=`"$install`"") -WindowStyle Hidden -PassThru
+if (-not $process.WaitForExit(120000)) {
+    $process.Kill($true)
+    throw 'MiKTeX setup timed out.'
+}
 if ($process.ExitCode) { throw "MiKTeX setup exited with $($process.ExitCode)." }
+
+# Register the pinned preview files without downloading the MiKTeX package index.
+Write-Host 'Registering the verified preview package'
+tar.exe -xf $preview -C $overlay texmf/tex
+if ($LASTEXITCODE) { throw 'Could not unpack the pinned LaTeX preview package.' }
 $bin = Join-Path $install 'miktex\bin\x64'
-$env:PATH = "$bin;$env:PATH"
-latex --version
-if ($LASTEXITCODE) { throw 'LaTeX is unavailable after setup.' }
-if (-not (Get-Command dvisvgm -ErrorAction SilentlyContinue)) {
-    miktex packages install --repository "$mirror/tm/packages/" dvisvgm
-    if ($LASTEXITCODE) { throw 'Could not install dvisvgm.' }
-}
-# The standalone class is bundled, but its preview dependency is optional.
-miktex packages install --repository "$mirror/tm/packages/" preview
-if ($LASTEXITCODE) { throw 'Could not install the LaTeX preview package.' }
-dvisvgm --version
-if ($LASTEXITCODE) { throw 'dvisvgm is unavailable after setup.' }
+$texmf = Join-Path $overlay 'texmf'
+& (Join-Path $bin 'initexmf.exe') "--register-root=$texmf"
+if ($LASTEXITCODE) { throw 'Could not register the pinned LaTeX preview package.' }
+& (Join-Path $bin 'miktex.exe') fndb refresh
+if ($LASTEXITCODE) { throw 'Could not refresh the MiKTeX filename database.' }
 Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin -Encoding utf8

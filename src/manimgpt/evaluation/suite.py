@@ -1,5 +1,6 @@
 import json
 import re
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
@@ -29,6 +30,15 @@ def read_suite(path: Path) -> tuple[dict, str]:
         if (len(cases) != 64 or sum(case["expected"]["status"] == "verified" for case in cases) != 48
                 or any(not case.get("group") for case in cases)):
             raise ManimGPTError("Verified Scenes v1 has an invalid case count or grouping")
+    if path.name == "hosted-storyboard-v1.json" or suite.get("version") == "hosted-storyboard-v1":
+        if path.with_suffix(".sha256").read_text(encoding="ascii").strip() != digest:
+            raise ManimGPTError("Hosted Storyboard v1 checksum mismatch")
+        if Counter(case["family"] for case in cases) != dict.fromkeys(("geometry", "algebra", "calculus",
+                                                                      "code-repair"), 6):
+            raise ManimGPTError("Hosted Storyboard v1 requires six cases in each of its four families")
+        if any(not isinstance(case.get("oracle"), dict) or not case["oracle"]
+               or (case["family"] == "code-repair" and not case.get("source")) for case in cases):
+            raise ManimGPTError("Hosted Storyboard v1 needs an oracle and source for each repair case")
     return suite, digest
 
 

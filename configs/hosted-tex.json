@@ -1,0 +1,16 @@
+{
+  "installer": {
+    "file": "basic-miktex-25.12-x64.exe",
+    "path": "setup/windows-x64/basic-miktex-25.12-x64.exe",
+    "sha256": "14b42dd9f4b4a7813a8bfd69c8f99316c2888cc4ee26f631f397e163d85d6c62"
+  },
+  "preview": {
+    "file": "preview.tar.lzma",
+    "path": "tm/packages/preview.tar.lzma",
+    "sha256": "53b944a0105aceeefad8fd5bb74dadb5a7b2ef186bfa069e3084abebd46817b2"
+  },
+  "mirrors": [
+    "https://mirrors.mit.edu/CTAN/systems/win32/miktex",
+    "https://ctan.math.illinois.edu/systems/win32/miktex"
+  ]
+}
